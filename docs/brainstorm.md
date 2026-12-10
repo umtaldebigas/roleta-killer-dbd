@@ -40,6 +40,10 @@ O histórico pode mostrar **Últimas partidas**, com entradas como “Haru · 2 
 - Salvar o histórico no navegador para consultar depois. Salvar também os nomes do grupo pouparia digitação na sessão seguinte.
 - Decidir se **Desfazer última ação** entra na primeira versão. Ao desfazer um registro de eliminações feito durante a rodada, a proposta é corrigir o histórico e o placar e devolver a vez a quem fez a partida.
 
+## Ideias para a próxima versão
+
+- **Ranking da sessão.** Mostrar uma classificação dos jogadores com base nos resultados da sessão. Os critérios de classificação e desempate ficam para a definição da próxima versão.
+
 ## Exemplos para a primeira spec
 
 | Dado | Quando | Então |
