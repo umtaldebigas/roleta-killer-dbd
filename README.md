@@ -6,6 +6,8 @@ Aplicação web para sortear a ordem dos killers de um grupo, compartilhar a fil
 
 Pré-requisitos: Node.js 22.12 ou mais recente, npm e Docker em execução. Use o [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) via `npx`. Na primeira execução, o CLI baixa as imagens da infraestrutura e aplica as migrações.
 
+Antes de iniciar o Supabase local, configure as variáveis de ambiente do terminal `SUPABASE_AUTH_EXTERNAL_DISCORD_CLIENT_ID` e `SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET` com as credenciais OAuth2 de um aplicativo de desenvolvimento no Discord. No Discord Developer Portal, adicione `http://127.0.0.1:54321/auth/v1/callback` aos redirecionamentos desse aplicativo.
+
 ```sh
 npm ci
 npx supabase start
@@ -25,7 +27,16 @@ As variáveis `VITE_*` fazem parte do código entregue ao navegador. Guarde as c
 npm run dev
 ```
 
-Abra [o app local](http://127.0.0.1:5173). Solicite um código e consulte-o na caixa de e-mails local, normalmente [Mailpit](http://127.0.0.1:54324). Para um projeto Supabase já existente, aplique a migração e use o conteúdo de `supabase/templates/codigo.html` nos modelos **Confirm signup** e **Magic Link** do Auth. Use um serviço SMTP configurado para os destinatários reais e a URL HTTPS do app para acesso entre aparelhos. [Modelos de e-mail do Supabase](https://supabase.com/docs/guides/auth/auth-email-templates)
+Abra [o app local](http://127.0.0.1:5173) e selecione **Entrar com Discord**.
+
+## Configurar Discord no Supabase hospedado
+
+1. No [Discord Developer Portal](https://discord.com/developers/applications), abra o aplicativo da Roleta. Em **OAuth2 → Redirects**, adicione `https://<project-ref>.supabase.co/auth/v1/callback`.
+2. No Supabase, em **Authentication → Sign In / Providers → Discord**, ative o provedor e informe o **Client ID** e o **Client Secret**. Guarde o secret no Supabase.
+3. Em **Authentication → URL Configuration**, adicione à lista de redirecionamentos a URL exata do app com a barra final, por exemplo `https://roleta-killer-dbd.netlify.app/`. Para usar o mesmo Supabase no desenvolvimento local, adicione também `http://127.0.0.1:5173/`.
+4. Valide um login pelo Discord antes de desativar o provedor **Email**. Mantenha novos cadastros habilitados para que convidados possam entrar pela primeira vez.
+
+[Configuração do Discord no Supabase](https://supabase.com/docs/guides/auth/social-sign-in/auth-discord) · [URLs permitidas pelo Auth](https://supabase.com/docs/guides/auth/redirect-urls)
 
 ## Criar o primeiro grupo e convite
 
@@ -41,7 +52,7 @@ insert into public.group_invites (group_id, email)
 select id, lower(btrim('primeira.pessoa@example.com')) from novo_grupo;
 ```
 
-Entre com esse endereço e confirme o código. Na aba **Convites**, qualquer membro pode cadastrar e-mails e cancelar convites pendentes. Compartilhe o endereço do app com cada convidado. O Supabase entrega o código de acesso quando a pessoa o solicita. A confirmação vincula a conta ao convite, e a aplicação abre diretamente a preparação ou a sessão ativa.
+Em **Entrar com Discord**, use uma conta cujo e-mail verificado seja o do convite. Na aba **Convites**, qualquer membro pode cadastrar esses e-mails e cancelar convites pendentes. Compartilhe o endereço do app com cada convidado. Quando a conta corresponde ao convite, a aplicação abre a preparação ou a sessão ativa.
 
 ## Build e testes
 
@@ -54,7 +65,7 @@ npm run test:e2e
 ```
 
 - `npm test` aplica a migração no PostgreSQL embarcado (PGlite) e executa os 18 cenários SQL. Para executar a mesma suíte com conexões PostgreSQL independentes, defina `ROULETTE_TEST_DATABASE_URL` com a URL administrativa de uma instância PostgreSQL vazia e descartável. A suíte cria as tabelas e os papéis de teste.
-- `npm run test:e2e` usa viewport de 360 × 800, contextos separados de navegador e o banco de teste com as interfaces de Auth, REST e Realtime simuladas. Defina `E2E_BROWSER=msedge` para usar um Edge instalado.
-- Para usar Auth, REST e Realtime reais no mesmo teste de navegador, inicie o Supabase local, preencha `.env.local`, libere a porta 5173 para o Playwright e defina `E2E_LIVE=1` e `E2E_DATABASE_URL` com a **Database URL local** impressa pelo CLI. A caixa Mailpit padrão é `http://127.0.0.1:54324`. Defina `E2E_MAIL_URL` se a porta for diferente. Use uma instância de teste, pois o fluxo cria um grupo e contas de teste.
+- `npm run test:e2e` usa viewport de 360 × 800, três perfis de navegador e um banco de teste. O fluxo OAuth com PKCE, REST e Realtime usa serviços simulados no navegador. Defina `E2E_BROWSER=msedge` para usar um Edge instalado.
+- Para testar as operações com Supabase real, use uma instância descartável, preencha `.env.local` e libere a porta 5173. Defina `E2E_LIVE=1`, `E2E_DATABASE_URL` com a URL do PostgreSQL dessa instância e `E2E_DISCORD_ACCOUNTS` com um array JSON de três objetos `{ "email": "...", "storageState": "..." }`. Os arquivos de sessão devem ser capturados pelo Playwright após o login de três contas de teste no mesmo app local. Use arquivos ignorados pelo Git, como `.env.e2e-primeiro.json`, pois contêm sessões autenticadas. Os dois primeiros perfis entram no grupo criado pelo teste. O terceiro verifica o bloqueio sem convite.
 
 As regras e a matriz dos 18 critérios estão no [DEFINE](docs/define.md). Os detalhes de arquitetura e os cenários estão no [DESIGN](docs/design.md).

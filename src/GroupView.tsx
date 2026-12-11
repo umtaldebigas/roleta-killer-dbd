@@ -152,7 +152,7 @@ function Invites({ invites, busy, run }: { invites: GroupState['invites']; busy:
       event.preventDefault()
       if (await run('manage_invite', { p_email: email, p_cancel: false }, 'Convite cadastrado.')) setEmail('')
     }}>
-      <label className="grow">E-mail do convite<input type="email" maxLength={254} required value={email}
+      <label className="grow">E-mail do Discord<input type="email" maxLength={254} required value={email}
         onChange={event => setEmail(event.target.value)} /></label>
       <button disabled={busy}>Cadastrar convite</button>
     </form>

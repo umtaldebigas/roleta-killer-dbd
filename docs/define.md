@@ -6,7 +6,7 @@ Ajudar um grupo de amigos a decidir quem joga de killer e em que ordem nas sess�
 
 ## Escopo da primeira versão
 
-- Acessar a aplicação web pelo celular ou computador com login por e-mail e convite para o grupo.
+- Acessar a aplicação web pelo celular ou computador com login pelo Discord e convite para o grupo.
 - Compartilhar uma única sessão ativa por grupo, com as mesmas permissões para todos os membros.
 - Preparar a lista de participantes, escolher um modo de sorteio e iniciar uma sessão.
 - Mostrar a fila da rodada, quem joga agora e quem vem a seguir.
@@ -30,7 +30,7 @@ A integração com o jogo, a importação automática de partidas, a escolha de 
 
 ### Acesso e sessão compartilhada
 
-- O acesso aos dados do grupo exige login com o e-mail convidado. Todos os membros têm as mesmas permissões para gerenciar convites, preparar e encerrar sessões, operar a fila e lançar ou desfazer partidas conforme as regras da sessão.
+- O acesso aos dados do grupo exige login com o Discord e um e-mail verificado que corresponda ao convite. Todos os membros têm as mesmas permissões para gerenciar convites, preparar e encerrar sessões, operar a fila e lançar ou desfazer partidas conforme as regras da sessão.
 - Cada grupo tem no máximo uma sessão ativa. Ao acessar o grupo, os membros veem a sessão compartilhada ou a preparação, quando não há sessão ativa.
 - Se duas ações tentarem alterar a mesma versão da fila, só a primeira aceita é aplicada. Quem enviou a outra ação recebe o estado atualizado e um aviso de que a vez ou o estado da sessão mudou.
 
@@ -83,7 +83,7 @@ O grupo informa um número inteiro de 0 a 4 eliminações. O app classifica o re
 | O último registro pela fila fechou uma rodada e nenhuma ação posterior alterou a fila | O grupo desfaz o registro | O lançamento sai do histórico, o placar é corrigido e a rodada anterior volta com a vez de quem jogou e com a referência anterior ao último killer. |
 | Um registro pela fila foi seguido por um pulo ou um novo giro | O grupo consulta a opção de desfazer | O registro anterior já não pode ser desfeito pela ação. |
 | O app foi fechado com uma rodada em andamento ou aguardando um novo giro | O grupo reabre o app | Os nomes, o histórico e o placar aparecem, e a sessão retoma a fila salva ou continua aguardando o giro. |
-| Um amigo foi convidado por e-mail | Faz login com o e-mail convidado em outro aparelho e acessa o grupo | Vê a mesma sessão, o histórico e o placar e pode executar as mesmas ações que os demais membros. Uma conta sem convite não acessa o grupo. |
+| Um amigo foi convidado pelo e-mail cadastrado no Discord | Faz login pelo Discord em outro aparelho e seu e-mail verificado corresponde ao convite | Vê a mesma sessão, o histórico e o placar e pode executar as mesmas ações que os demais membros. Uma conta sem convite não acessa o grupo. |
 | Dois membros estão na preparação do mesmo grupo | Tentam iniciar sessões simultaneamente | O grupo tem uma única sessão ativa, compartilhada pelos dois aparelhos. |
 | Dois aparelhos mostram a mesma vez | Um registra e o outro tenta pular com o estado anterior | Só a primeira ação aceita altera a fila. O segundo aparelho exibe o estado atualizado e informa a mudança. |
 | Um jogador já cadastrado saiu da lista atual | Um membro lança uma partida antiga desse jogador | O histórico e o placar incluem o resultado e a lista atual e a fila são preservadas. |

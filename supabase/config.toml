@@ -14,18 +14,11 @@ enabled = false
 site_url = "http://127.0.0.1:5173"
 enable_signup = true
 
-[auth.rate_limit]
-email_sent = 30
-
 [auth.email]
-enable_signup = true
 enable_confirmations = true
-otp_length = 6
+enable_signup = false
 
-[auth.email.template.confirmation]
-subject = "Seu código para a Roleta de Killer"
-content_path = "./supabase/templates/codigo.html"
-
-[auth.email.template.magic_link]
-subject = "Seu código para a Roleta de Killer"
-content_path = "./supabase/templates/codigo.html"
+[auth.external.discord]
+enabled = true
+client_id = "env(SUPABASE_AUTH_EXTERNAL_DISCORD_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET)"

@@ -7,7 +7,7 @@ O [DEFINE](define.md) é a fonte das regras funcionais. Este documento descreve 
 | Decisão | Justificativa |
 | --- | --- |
 | React, TypeScript e Vite para a interface web responsiva | A interface renderiza a fila e o placar a partir do estado recebido, com os mesmos fluxos no celular e no computador. |
-| Supabase Auth e PostgreSQL | O login usa e-mail e os dados ficam disponíveis em qualquer aparelho autorizado. O banco pode validar as regras e gravar as alterações compartilhadas em transações. |
+| Supabase Auth e PostgreSQL | O login usa Discord OAuth com PKCE e os dados ficam disponíveis em qualquer aparelho autorizado. O banco pode validar as regras e gravar as alterações compartilhadas em transações. |
 | Convite individual por e-mail e permissões iguais | A conta autenticada precisa corresponder ao convite do grupo. Qualquer membro pode gerir convites e operar, preparar ou encerrar a sessão. |
 | Uma sessão ativa por grupo | Os membros entram na mesma roleta e retomam a fila sem escolher entre sessões paralelas. |
 | Preparação e sessão como telas do grupo | Durante a partida, a fila fica em destaque. Consultas e lançamentos antigos podem ser feitos na própria tela. |
@@ -16,7 +16,7 @@ O [DEFINE](define.md) é a fonte das regras funcionais. Este documento descreve 
 
 ## Navegação
 
-1. **Entrar.** Informar o e-mail, confirmar o código enviado pelo Supabase Auth e abrir o grupo autorizado pelo convite. Um login sem vínculo com o grupo não abre seus dados.
+1. **Entrar.** Selecionar **Entrar com Discord** e autorizar o login. O Supabase Auth retorna ao app, e o banco vincula o convite quando o e-mail verificado coincide. Um login sem vínculo com o grupo não abre seus dados.
 2. **Preparação.** Sem sessão ativa, editar a lista de participantes, escolher o modo e iniciar com o primeiro giro. O giro exige dois ou mais participantes e um modo selecionado. A tela também oferece acesso ao histórico, ao placar e à gestão de convites.
 3. **Sessão.** Mostrar a rodada, quem joga agora, quem vem a seguir e a fila pendente. Disponibilizar **Registrar resultado**, **Avançar sem registrar** e **Pular a vez** durante a rodada. O formulário de resultado aceita de 0 a 4 eliminações inteiras. Mostrar **Desfazer último registro** quando disponível.
 4. **Sessão aguardando giro.** Na mesma tela, mostrar que a rodada fechou e oferecer **Sortear próxima rodada**. Ações que exigem um killer atual ficam indisponíveis. O desfazer pode continuar disponível até o próximo giro.

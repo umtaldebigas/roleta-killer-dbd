@@ -1,6 +1,5 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import pg from 'pg'
-import { expect } from '@playwright/test'
 import { asUser, createDatabase } from './postgres.mjs'
 
 const commandArgs = {
@@ -16,20 +15,29 @@ const commandArgs = {
 
 export async function createBrowserBackend() {
   const group = randomUUID()
-  const emails = ['primeiro', 'segundo', 'sem-convite'].map(name => `${name}-${group.slice(0, 8)}@example.com`)
   const live = process.env.E2E_LIVE === '1'
   const connectionString = process.env.E2E_DATABASE_URL
   if (live && !connectionString) throw new Error('Defina E2E_DATABASE_URL para a instância local do Supabase.')
+  const accounts = live ? JSON.parse(process.env.E2E_DISCORD_ACCOUNTS ?? 'null') : null
+  if (live && (!Array.isArray(accounts) || accounts.length !== 3
+    || accounts.some(account => !account?.email || !account?.storageState)
+    || new Set(accounts.map(account => account.email)).size !== 3)) {
+    throw new Error('Defina E2E_DISCORD_ACCOUNTS com três contas Discord distintas e seus arquivos de sessão.')
+  }
+  const emails = live ? accounts.map(account => account.email)
+    : ['primeiro', 'segundo', 'sem-convite'].map(name => `${name}-${group.slice(0, 8)}@example.com`)
   const db = live ? new pg.Pool({ connectionString }) : await createDatabase()
   await db.query("insert into public.groups (id, name) values ($1, 'Grupo da Neblina')", [group])
   await db.query('insert into public.group_invites (group_id, email) values ($1, $2)', [group, emails[0]])
 
-  const users = new Map(emails.map(email => [email, { id: randomUUID(), aud: 'authenticated', email, app_metadata: {}, user_metadata: {} }]))
+  const users = new Map(emails.map(email => [email, {
+    id: randomUUID(), aud: 'authenticated', email, app_metadata: { provider: 'discord', providers: ['discord'] }, user_metadata: {},
+  }]))
   const codes = new Map()
   const tokens = new Map()
   const listeners = new Set()
 
-  async function attach(context) {
+  async function attach(context, email) {
     if (live) return
     await context.routeWebSocket('ws://127.0.0.1:54321/realtime/v1/websocket**', ws => {
       let listener
@@ -56,7 +64,8 @@ export async function createBrowserBackend() {
 
     await context.route('http://127.0.0.1:54321/**', async route => {
       const request = route.request()
-      const path = new URL(request.url()).pathname
+      const url = new URL(request.url())
+      const path = url.pathname
       const headers = {
         'access-control-allow-origin': '*',
         'access-control-allow-methods': 'GET, POST, OPTIONS',
@@ -67,17 +76,26 @@ export async function createBrowserBackend() {
       })
       if (request.method() === 'OPTIONS') return send(204)
       const body = request.postDataJSON() ?? {}
-      if (path === '/auth/v1/otp') {
-        codes.set(body.email, String(100000 + codes.size))
-        return send(200, {})
+      if (path === '/auth/v1/authorize') {
+        const redirect = url.searchParams.get('redirect_to')
+        const challenge = url.searchParams.get('code_challenge')
+        if (url.searchParams.get('provider') !== 'discord' || redirect !== 'http://127.0.0.1:5173/'
+          || url.searchParams.get('code_challenge_method') !== 's256' || !challenge || !users.has(email)) {
+          return send(400, { message: 'Solicitação Discord inválida' })
+        }
+        const code = randomUUID()
+        codes.set(code, { email, challenge })
+        return route.fulfill({ status: 302, headers: { ...headers, location: `${redirect}?code=${code}` } })
       }
-      if (path === '/auth/v1/verify') {
-        const user = users.get(body.email)
-        if (!user || codes.get(body.email) !== body.token) return send(403, { message: 'Código incorreto' })
+      if (path === '/auth/v1/token' && url.searchParams.get('grant_type') === 'pkce') {
+        const authorization = codes.get(body.auth_code)
+        const challenge = createHash('sha256').update(body.code_verifier ?? '').digest('base64url')
+        if (!authorization || authorization.challenge !== challenge) return send(403, { message: 'Código OAuth incorreto' })
+        const user = users.get(authorization.email)
         await db.query('insert into auth.users values ($1, $2, now()) on conflict (id) do nothing', [user.id, user.email])
         const access_token = `e2e.${Buffer.from(JSON.stringify({ sub: user.id })).toString('base64url')}.test`
         tokens.set(access_token, user.id)
-        codes.delete(body.email)
+        codes.delete(body.auth_code)
         return send(200, { access_token, refresh_token: randomUUID(), expires_in: 3600, token_type: 'bearer', user })
       }
       const user = tokens.get(request.headers().authorization?.replace('Bearer ', ''))
@@ -97,22 +115,5 @@ export async function createBrowserBackend() {
     })
   }
 
-  async function codeFor(email) {
-    if (!live) return codes.get(email)
-    const mailbox = process.env.E2E_MAIL_URL ?? 'http://127.0.0.1:54324'
-    let code
-    await expect.poll(async () => {
-      const query = new URLSearchParams({ query: `to:${email}` })
-      const search = await fetch(`${mailbox}/api/v1/search?${query}`)
-      const [message] = (await search.json()).messages
-      if (!message) return undefined
-      const response = await fetch(`${mailbox}/api/v1/message/${message.ID}`)
-      const { Text, HTML } = await response.json()
-      code = `${Text ?? ''} ${HTML ?? ''}`.match(/\b\d{6}\b/)?.[0]
-      return code
-    }, { timeout: 15_000 }).toMatch(/^\d{6}$/)
-    return code
-  }
-
-  return { emails, attach, codeFor, close: () => live ? db.end() : db.close() }
+  return { emails, accounts, attach, close: () => live ? db.end() : db.close() }
 }

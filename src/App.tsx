@@ -10,32 +10,22 @@ export function Wordmark() {
 }
 
 function Gate({ client }: { client: SupabaseClient }) {
-  const [email, setEmail] = useState('')
-  const [sent, setSent] = useState(false)
-  const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(() => {
+    const url = new URL(window.location.href)
+    const error = url.searchParams.get('error') ?? new URLSearchParams(url.hash.slice(1)).get('error')
+    if (error === 'access_denied') return 'O acesso pelo Discord foi cancelado. Você pode tentar novamente.'
+    return error || url.searchParams.has('code') ? 'Não foi possível concluir o login com o Discord. Tente novamente.' : ''
+  })
 
-  async function requestCode() {
+  async function signIn() {
     setBusy(true)
     setMessage('')
     try {
-      const { error } = await client.auth.signInWithOtp({ email: email.trim().toLowerCase() })
-      if (error) throw error
-      setSent(true)
-      setMessage('Código enviado. Confira seu e-mail.')
-    } catch (error) {
-      setMessage(describeError(error))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function verify() {
-    setBusy(true)
-    setMessage('')
-    try {
-      const { error } = await client.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code, type: 'email' })
+      const { error } = await client.auth.signInWithOAuth({
+        provider: 'discord',
+        options: { redirectTo: `${window.location.origin}/` },
+      })
       if (error) throw error
     } catch (error) {
       setMessage(describeError(error))
@@ -47,19 +37,11 @@ function Gate({ client }: { client: SupabaseClient }) {
   return <div className="entry">
     <Wordmark />
     <main className="panel entry-panel">
-      <h1>{sent ? 'Confirme o código' : 'Entre no seu grupo'}</h1>
-      <p>{sent ? email : 'Use o e-mail que recebeu o convite do grupo.'}</p>
-      <form className="stack" onSubmit={event => { event.preventDefault(); void (sent ? verify() : requestCode()) }}>
-        {sent ? <label>Código de acesso<input autoComplete="one-time-code" inputMode="numeric"
-          required pattern="[0-9]{6}" maxLength={6} value={code} onChange={event => setCode(event.target.value)} /></label>
-          : <label>E-mail<input type="email" autoComplete="email" required maxLength={254}
-            value={email} onChange={event => setEmail(event.target.value)} /></label>}
-        <button className="primary" disabled={busy}>{sent ? 'Entrar' : 'Enviar código'}</button>
-      </form>
-      {sent && <div className="actions entry-actions">
-        <button type="button" className="quiet" disabled={busy} onClick={() => { setSent(false); setCode(''); setMessage('') }}>Alterar e-mail</button>
-        <button type="button" className="quiet" disabled={busy} onClick={() => void requestCode()}>Reenviar código</button>
-      </div>}
+      <h1>Entre no seu grupo</h1>
+      <p>Use a conta do Discord com o e-mail verificado que recebeu o convite do grupo.</p>
+      <button className="primary" type="button" disabled={busy} onClick={() => void signIn()}>
+        {busy ? 'Abrindo o Discord…' : 'Entrar com Discord'}
+      </button>
       <div role="status">{message}</div>
     </main>
   </div>
@@ -112,7 +94,9 @@ function Membership({ client, auth }: { client: SupabaseClient; auth: Session })
     {selected ? <GroupView key={selected} client={client} groupId={selected} userId={auth.user.id} />
       : <main className="page"><section className="panel">
         <h1>{checking ? 'Carregando grupos…' : groups?.length === 0 ? 'Convite necessário' : 'Acesso ao grupo'}</h1>
-        <p>{message || (!checking && `Peça um convite para ${auth.user.email} a um membro do grupo.`)}</p>
+        <p>{message || (!checking && (auth.user.email
+          ? `Peça a um membro do grupo um convite para ${auth.user.email} e confirme esse endereço no Discord.`
+          : 'Confirme o e-mail na sua conta do Discord e entre novamente.'))}</p>
         {!checking && <button onClick={() => void load()}>Verificar convites</button>}
       </section></main>}
   </>

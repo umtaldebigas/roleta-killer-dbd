@@ -5,13 +5,9 @@ const button = (page, name) => page.getByRole('button', { name, exact: true })
 const queue = page => page.getByRole('list', { name: 'Fila pendente' }).getByRole('listitem')
 const queueNames = page => queue(page).locator('strong').allTextContents()
 
-async function login(page, backend, email) {
+async function login(page, backend) {
   await page.goto('/')
-  await page.getByLabel('E-mail', { exact: true }).fill(email)
-  await button(page, 'Enviar código').click()
-  await expect(page.getByText('Código enviado. Confira seu e-mail.')).toBeVisible()
-  await page.getByLabel('Código de acesso').fill(await backend.codeFor(email))
-  await button(page, 'Entrar').click()
+  if (!backend.accounts) await button(page, 'Entrar com Discord').click()
 }
 
 async function addPlayer(page, name) {
@@ -22,7 +18,7 @@ async function addPlayer(page, name) {
 
 async function invite(page, email) {
   await button(page, 'Convites').click()
-  await page.getByLabel('E-mail do convite').fill(email)
+  await page.getByLabel('E-mail do Discord').fill(email)
   await button(page, 'Cadastrar convite').click()
   await expect(page.getByText(email, { exact: true })).toBeVisible()
 }
@@ -47,19 +43,19 @@ function holdNext(page, procedure, predicate = () => true) {
 test('celular · acesso, dois clientes, fila concorrente, retomada, desfazer e placar', async ({ browser }, info) => {
   const backend = await createBrowserBackend()
   const contexts = []
-  async function phone(storageState) {
+  async function phone(account, storageState = backend.accounts?.[account]?.storageState) {
     const context = await browser.newContext({ ...info.project.use, viewport: { width: 360, height: 800 }, storageState })
     contexts.push(context)
-    await backend.attach(context)
+    await backend.attach(context, backend.emails[account])
     return context
   }
 
   try {
-    const firstContext = await phone()
+    const firstContext = await phone(0)
     const first = await firstContext.newPage()
-    const second = await (await phone()).newPage()
-    const outsider = await (await phone()).newPage()
-    await login(first, backend, backend.emails[0])
+    const second = await (await phone(1)).newPage()
+    const outsider = await (await phone(2)).newPage()
+    await login(first, backend)
     await expect(first.getByRole('heading', { name: 'Preparar sessão' })).toBeVisible()
     await expect(button(first, 'Fazer primeiro giro')).toBeDisabled()
     await addPlayer(first, 'Haru')
@@ -71,11 +67,11 @@ test('celular · acesso, dois clientes, fila concorrente, retomada, desfazer e p
     await expect(button(first, 'Fazer primeiro giro')).toBeEnabled()
 
     await invite(first, backend.emails[1])
-    await login(second, backend, backend.emails[1])
+    await login(second, backend)
     await expect(second.getByRole('heading', { name: 'Preparar sessão' })).toBeVisible()
     await invite(second, 'convite-adicional@example.com')
     await expect(first.getByText('convite-adicional@example.com', { exact: true })).toBeVisible()
-    await login(outsider, backend, backend.emails[2])
+    await login(outsider, backend)
     await expect(outsider.getByRole('heading', { name: 'Convite necessário' })).toBeVisible()
 
     await expect(first.getByText('Ao vivo', { exact: true })).toBeVisible()
@@ -113,7 +109,7 @@ test('celular · acesso, dois clientes, fila concorrente, retomada, desfazer e p
     await expect(second.getByRole('row', { name: `${original[0]} 0 1 0` })).toBeVisible()
     const saved = await firstContext.storageState()
     await firstContext.close()
-    const resumed = await (await phone(saved)).newPage()
+    const resumed = await (await phone(0, saved)).newPage()
     await resumed.goto('/')
     await expect(queue(resumed)).toHaveCount(3)
     await expect(button(resumed, 'Desfazer último registro')).toBeVisible()
