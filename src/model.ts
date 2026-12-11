@@ -44,7 +44,6 @@ export interface GroupState {
   players: Player[]
   session: RoundSession | null
   matches: Match[]
-  invites: { email: string; accepted: boolean }[]
 }
 
 export const modeLabels = { same: 'Mesma ordem', reshuffle: 'Sortear a cada rodada' }

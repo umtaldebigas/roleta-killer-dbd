@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 import pg from 'pg'
 
@@ -37,7 +37,10 @@ export async function createDatabase(connectionString) {
         'select nullif(current_setting(''request.jwt.claim.sub'', true), '''')::uuid';
       create publication supabase_realtime;
     `)
-    await db.exec(await readFile(new URL('../supabase/migrations/20261211000726_roleta.sql', import.meta.url), 'utf8'))
+    const migrations = new URL('../supabase/migrations/', import.meta.url)
+    for (const migration of (await readdir(migrations)).filter(name => name.endsWith('.sql')).sort()) {
+      await db.exec(await readFile(new URL(migration, migrations), 'utf8'))
+    }
   } catch (error) {
     await db.close()
     throw error

@@ -7,8 +7,8 @@ O [DEFINE](define.md) é a fonte das regras funcionais. Este documento descreve 
 | Decisão | Justificativa |
 | --- | --- |
 | React, TypeScript e Vite para a interface web responsiva | A interface renderiza a fila e o placar a partir do estado recebido, com os mesmos fluxos no celular e no computador. |
-| Supabase Auth e PostgreSQL | O login usa Discord OAuth com PKCE e os dados ficam disponíveis em qualquer aparelho autorizado. O banco pode validar as regras e gravar as alterações compartilhadas em transações. |
-| Convite individual por e-mail e permissões iguais | A conta autenticada precisa corresponder ao convite do grupo. Qualquer membro pode gerir convites e operar, preparar ou encerrar a sessão. |
+| Supabase Auth e PostgreSQL | O login usa Discord OAuth com PKCE ou e-mail e senha. O banco valida as regras e grava as alterações compartilhadas em transações. |
+| Uma roleta compartilhada com permissões iguais | Qualquer conta autenticada com e-mail confirmado pode acessar a roleta e operar, preparar ou encerrar a sessão. |
 | Uma sessão ativa por grupo | Os membros entram na mesma roleta e retomam a fila sem escolher entre sessões paralelas. |
 | Preparação e sessão como telas do grupo | Durante a partida, a fila fica em destaque. Consultas e lançamentos antigos podem ser feitos na própria tela. |
 | Estado atual da sessão e cópia anterior ao último registro pela fila | A retomada lê o estado salvo diretamente. O desfazer restaura a fila e remove uma partida identificada, sem reconstruir toda a sessão. |
@@ -16,8 +16,8 @@ O [DEFINE](define.md) é a fonte das regras funcionais. Este documento descreve 
 
 ## Navegação
 
-1. **Entrar.** Selecionar **Entrar com Discord** e autorizar o login. O Supabase Auth retorna ao app, e o banco vincula o convite quando o e-mail verificado coincide. Um login sem vínculo com o grupo não abre seus dados.
-2. **Preparação.** Sem sessão ativa, editar a lista de participantes, escolher o modo e iniciar com o primeiro giro. O giro exige dois ou mais participantes e um modo selecionado. A tela também oferece acesso ao histórico, ao placar e à gestão de convites.
+1. **Entrar.** Usar **Entrar com Discord** ou fornecer e-mail e senha. Novas contas por e-mail precisam confirmar o endereço. O banco valida a conta autenticada e abre a roleta compartilhada.
+2. **Preparação.** Sem sessão ativa, editar a lista de participantes, escolher o modo e iniciar com o primeiro giro. O giro exige dois ou mais participantes e um modo selecionado. A tela também oferece acesso ao histórico e ao placar.
 3. **Sessão.** Mostrar a rodada, quem joga agora, quem vem a seguir e a fila pendente. Disponibilizar **Registrar resultado**, **Avançar sem registrar** e **Pular a vez** durante a rodada. O formulário de resultado aceita de 0 a 4 eliminações inteiras. Mostrar **Desfazer último registro** quando disponível.
 4. **Sessão aguardando giro.** Na mesma tela, mostrar que a rodada fechou e oferecer **Sortear próxima rodada**. Ações que exigem um killer atual ficam indisponíveis. O desfazer pode continuar disponível até o próximo giro.
 5. **Consultas e lançamento antigo.** Abrir histórico, placar e formulário na própria tela da sessão. O formulário consulta todos os jogadores cadastrados do grupo e preserva o contexto da fila.
@@ -42,7 +42,7 @@ Um registro pela fila salva a cópia do estado anterior antes de mover a fila ou
 
 | Entidade | Dados e relações |
 | --- | --- |
-| Grupo e acesso | Grupo com ID. Convites vinculados ao grupo e ao e-mail. A confirmação do convite por conta autenticada vincula o ID de usuário ao grupo. Todos os vínculos têm as mesmas permissões. |
+| Grupo e acesso | Uma linha em `groups` pode ser marcada como compartilhada. RLS e RPCs consultam essa marcação e o status de verificação do e-mail na conta autenticada. E-mails de convites antigos ficam restritos ao banco administrativo. |
 | Jogador | ID estável, grupo, nome e presença na lista atual de preparação. Retirar da lista preserva o cadastro para partidas antigas e referências históricas. |
 | Sessão | ID, grupo, fase, modo, participantes fixados no primeiro giro, ordem original, número da rodada, fila pendente ordenada, pulos consecutivos, último jogador a jogar e versão da fila. O banco garante no máximo uma sessão ativa por grupo, contando as fases em andamento e aguardando giro. |
 | Partida | ID, grupo, jogador, eliminações inteiras de 0 a 4, origem pela fila ou lançamento antigo e instante de lançamento. A origem pela fila identifica também a sessão e a rodada. |
@@ -80,7 +80,7 @@ Os cenários abaixo cobrem os critérios do DEFINE na ordem em que aparecem. Os 
 | 12. Desfazer fechamento | Em ambos os modos, registrar a última vez, adicionar uma partida antiga e desfazer. Conferir a restauração integral da rodada anterior e a remoção exclusiva da partida da fila. |
 | 13. Invalidação do desfazer | Simular pulo, avanço sem registro e novo giro após um registro. Conferir a opção indisponível. Confirmar também que um novo registro substitui a opção disponível. |
 | 14. Retomada | Reabrir a aplicação com rodada em andamento e aguardando giro. Conferir nomes, histórico, placar, modo, ordem original, fila, pulos, último jogador e disponibilidade de desfazer. |
-| 15. Convite e acesso compartilhado | Abrir o grupo em dois aparelhos com contas convidadas. Verificar a mesma sessão e permissões de operação e gestão. Confirmar pelo banco que uma conta sem convite não consegue ler nem alterar os dados. |
+| 15. Acesso compartilhado | Abrir a mesma roleta em dois aparelhos, um com Discord e outro com e-mail e senha. Verificar a mesma sessão e permissões de operação. Confirmar pelo banco o bloqueio de contas sem e-mail confirmado e de acessos sem login. |
 | 16. Inícios simultâneos | Enviar dois primeiros giros para o mesmo grupo. Conferir no banco uma única sessão ativa e a mesma sessão nas duas telas atualizadas. |
 | 17. Ações concorrentes na mesma vez | Enviar registro e pulo com a mesma versão. Conferir uma única alteração, conflito na segunda solicitação, aviso e atualização do outro cliente. |
 | 18. Partida antiga de jogador fora da lista | Remover um jogador da lista de preparação e lançar uma partida para ele durante uma sessão. Conferir histórico e placar atualizados e lista e fila preservadas. |

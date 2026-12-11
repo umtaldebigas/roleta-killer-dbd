@@ -5,22 +5,28 @@ const button = (page, name) => page.getByRole('button', { name, exact: true })
 const queue = page => page.getByRole('list', { name: 'Fila pendente' }).getByRole('listitem')
 const queueNames = page => queue(page).locator('strong').allTextContents()
 
-async function login(page, backend) {
+async function login(page, backend, account) {
   await page.goto('/')
-  if (!backend.accounts) await button(page, 'Entrar com Discord').click()
+  if (backend.accounts) return
+  if (account === 0) {
+    await button(page, 'Entrar com Discord').click()
+    return
+  }
+  const password = 'Password-for-browser-test-42!'
+  await button(page, 'Criar conta').click()
+  await page.getByLabel('E-mail', { exact: true }).fill(backend.emails[account])
+  await page.getByLabel('Senha', { exact: true }).fill(password)
+  await button(page, 'Criar conta').click()
+  await expect(page.getByText(/Abra o link de confirmação/)).toBeVisible()
+  await button(page, 'Voltar para entrar').click()
+  await page.getByLabel('Senha', { exact: true }).fill(password)
+  await button(page, 'Entrar com e-mail').click()
 }
 
 async function addPlayer(page, name) {
   await page.getByLabel('Nome do participante').fill(name)
   await button(page, 'Adicionar').click()
   await expect(button(page, `Editar ${name}`)).toBeVisible()
-}
-
-async function invite(page, email) {
-  await button(page, 'Convites').click()
-  await page.getByLabel('E-mail do Discord').fill(email)
-  await button(page, 'Cadastrar convite').click()
-  await expect(page.getByText(email, { exact: true })).toBeVisible()
 }
 
 function holdNext(page, procedure, predicate = () => true) {
@@ -54,8 +60,7 @@ test('celular · acesso, dois clientes, fila concorrente, retomada, desfazer e p
     const firstContext = await phone(0)
     const first = await firstContext.newPage()
     const second = await (await phone(1)).newPage()
-    const outsider = await (await phone(2)).newPage()
-    await login(first, backend)
+    await login(first, backend, 0)
     await expect(first.getByRole('heading', { name: 'Preparar sessão' })).toBeVisible()
     await expect(button(first, 'Fazer primeiro giro')).toBeDisabled()
     await addPlayer(first, 'Haru')
@@ -66,13 +71,10 @@ test('celular · acesso, dois clientes, fila concorrente, retomada, desfazer e p
     await first.getByRole('radio', { name: /Sortear a cada rodada/ }).click()
     await expect(button(first, 'Fazer primeiro giro')).toBeEnabled()
 
-    await invite(first, backend.emails[1])
-    await login(second, backend)
+    await login(second, backend, 1)
     await expect(second.getByRole('heading', { name: 'Preparar sessão' })).toBeVisible()
-    await invite(second, 'convite-adicional@example.com')
-    await expect(first.getByText('convite-adicional@example.com', { exact: true })).toBeVisible()
-    await login(outsider, backend)
-    await expect(outsider.getByRole('heading', { name: 'Convite necessário' })).toBeVisible()
+    await expect(button(second, 'Editar Haru')).toBeVisible()
+    await expect(button(second, 'Convites')).toHaveCount(0)
 
     await expect(first.getByText('Ao vivo', { exact: true })).toBeVisible()
     await expect(second.getByText('Ao vivo', { exact: true })).toBeVisible()

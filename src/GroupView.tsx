@@ -144,32 +144,12 @@ function OldMatch({ players, busy, run, draftKey }: { players: Player[]; busy: b
   </section>
 }
 
-function Invites({ invites, busy, run }: { invites: GroupState['invites']; busy: boolean; run: Run }) {
-  const [email, setEmail] = useState('')
-  return <section className="tab-content"><h2>Convites do grupo</h2>
-    <p className="hint">Adicione o e-mail e compartilhe o endereço do app com a pessoa convidada.</p>
-    <form className="row-form" onSubmit={async event => {
-      event.preventDefault()
-      if (await run('manage_invite', { p_email: email, p_cancel: false }, 'Convite cadastrado.')) setEmail('')
-    }}>
-      <label className="grow">E-mail do Discord<input type="email" maxLength={254} required value={email}
-        onChange={event => setEmail(event.target.value)} /></label>
-      <button disabled={busy}>Cadastrar convite</button>
-    </form>
-    <ul className="plain-list invites">{invites.map(invite => <li key={invite.email}>
-      <span><strong>{invite.email}</strong><small>{invite.accepted ? 'Membro' : 'Convite pendente'}</small></span>
-      {!invite.accepted && <button className="quiet" disabled={busy} onClick={() => void run('manage_invite',
-        { p_email: invite.email, p_cancel: true }, 'Convite cancelado.')}>Cancelar convite</button>}
-    </li>)}</ul>
-  </section>
-}
-
 function Consultations({ state, playerName, busy, run, draftKey }: {
   state: GroupState; playerName: (id: string) => string; busy: boolean; run: Run; draftKey: string
 }) {
   const [panel, setPanel] = useState('Histórico')
-  return <section className="panel consultations" aria-label="Consultas e convites">
-    <nav className="tabs" aria-label="Consultas">{['Histórico', 'Placar', 'Adicionar partida', 'Convites'].map(label =>
+  return <section className="panel consultations" aria-label="Consultas">
+    <nav className="tabs" aria-label="Consultas">{['Histórico', 'Placar', 'Adicionar partida'].map(label =>
       <button key={label} aria-pressed={panel === label} onClick={() => setPanel(label)}>{label}</button>)}</nav>
     {panel === 'Histórico' && <section className="tab-content"><h2>Histórico de partidas</h2>
       {state.matches.length === 0 ? <p className="empty">Nenhuma partida registrada.</p> : <ul className="plain-list history">
@@ -190,7 +170,6 @@ function Consultations({ state, playerName, busy, run, draftKey }: {
       </table>}
     </section>}
     {panel === 'Adicionar partida' && <OldMatch players={state.players} busy={busy} run={run} draftKey={draftKey} />}
-    {panel === 'Convites' && <Invites invites={state.invites} busy={busy} run={run} />}
   </section>
 }
 

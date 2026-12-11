@@ -3,9 +3,7 @@ import pg from 'pg'
 import { asUser, createDatabase } from './postgres.mjs'
 
 const commandArgs = {
-  claim_invites: [],
   group_state: ['p_group'],
-  manage_invite: ['p_group', 'p_email', 'p_cancel'],
   edit_lineup: ['p_group', 'p_action', 'p_player', 'p_name'],
   choose_mode: ['p_group', 'p_mode'],
   start_session: ['p_group'],
@@ -14,25 +12,33 @@ const commandArgs = {
 }
 
 export async function createBrowserBackend() {
-  const group = randomUUID()
   const live = process.env.E2E_LIVE === '1'
   const connectionString = process.env.E2E_DATABASE_URL
   if (live && !connectionString) throw new Error('Defina E2E_DATABASE_URL para a instância local do Supabase.')
   const accounts = live ? JSON.parse(process.env.E2E_DISCORD_ACCOUNTS ?? 'null') : null
-  if (live && (!Array.isArray(accounts) || accounts.length !== 3
+  if (live && (!Array.isArray(accounts) || accounts.length !== 2
     || accounts.some(account => !account?.email || !account?.storageState)
-    || new Set(accounts.map(account => account.email)).size !== 3)) {
-    throw new Error('Defina E2E_DISCORD_ACCOUNTS com três contas Discord distintas e seus arquivos de sessão.')
+    || new Set(accounts.map(account => account.email)).size !== 2)) {
+    throw new Error('Defina E2E_DISCORD_ACCOUNTS com duas contas distintas e seus arquivos de sessão.')
   }
   const emails = live ? accounts.map(account => account.email)
-    : ['primeiro', 'segundo', 'sem-convite'].map(name => `${name}-${group.slice(0, 8)}@example.com`)
+    : ['discord@example.com', 'senha@example.com']
   const db = live ? new pg.Pool({ connectionString }) : await createDatabase()
-  await db.query("insert into public.groups (id, name) values ($1, 'Grupo da Neblina')", [group])
-  await db.query('insert into public.group_invites (group_id, email) values ($1, $2)', [group, emails[0]])
+  const { rows: [roulette] } = await db.query(`
+    select id from public.groups g where shared and mode is null
+      and not exists (select 1 from public.players p where p.group_id = g.id)
+  `)
+  if (!roulette) {
+    await (live ? db.end() : db.close())
+    throw new Error('Use uma instância de teste descartável com a roleta inicial vazia.')
+  }
+  const group = roulette.id
 
-  const users = new Map(emails.map(email => [email, {
-    id: randomUUID(), aud: 'authenticated', email, app_metadata: { provider: 'discord', providers: ['discord'] }, user_metadata: {},
+  const users = new Map(emails.map((email, index) => [email, {
+    id: randomUUID(), aud: 'authenticated', email,
+    app_metadata: { provider: index === 0 ? 'discord' : 'email' }, user_metadata: {},
   }]))
+  const passwords = new Map()
   const codes = new Map()
   const tokens = new Map()
   const listeners = new Set()
@@ -76,6 +82,22 @@ export async function createBrowserBackend() {
       })
       if (request.method() === 'OPTIONS') return send(204)
       const body = request.postDataJSON() ?? {}
+      async function issueSession(user) {
+        await db.query('insert into auth.users values ($1, $2, now()) on conflict (id) do nothing', [user.id, user.email])
+        const access_token = `e2e.${Buffer.from(JSON.stringify({ sub: user.id })).toString('base64url')}.test`
+        tokens.set(access_token, user.id)
+        return send(200, { access_token, refresh_token: randomUUID(), expires_in: 3600, token_type: 'bearer', user })
+      }
+      if (path === '/auth/v1/signup' && body.email === email && users.has(email) && body.password) {
+        passwords.set(email, body.password)
+        return send(200, users.get(email))
+      }
+      if (path === '/auth/v1/token' && url.searchParams.get('grant_type') === 'password') {
+        if (body.email !== email || !passwords.has(email) || passwords.get(email) !== body.password) {
+          return send(400, { code: 'invalid_credentials', message: 'Invalid login credentials' })
+        }
+        return issueSession(users.get(email))
+      }
       if (path === '/auth/v1/authorize') {
         const redirect = url.searchParams.get('redirect_to')
         const challenge = url.searchParams.get('code_challenge')
@@ -91,12 +113,8 @@ export async function createBrowserBackend() {
         const authorization = codes.get(body.auth_code)
         const challenge = createHash('sha256').update(body.code_verifier ?? '').digest('base64url')
         if (!authorization || authorization.challenge !== challenge) return send(403, { message: 'Código OAuth incorreto' })
-        const user = users.get(authorization.email)
-        await db.query('insert into auth.users values ($1, $2, now()) on conflict (id) do nothing', [user.id, user.email])
-        const access_token = `e2e.${Buffer.from(JSON.stringify({ sub: user.id })).toString('base64url')}.test`
-        tokens.set(access_token, user.id)
         codes.delete(body.auth_code)
-        return send(200, { access_token, refresh_token: randomUUID(), expires_in: 3600, token_type: 'bearer', user })
+        return issueSession(users.get(authorization.email))
       }
       const user = tokens.get(request.headers().authorization?.replace('Bearer ', ''))
       if (!user) return send(401, { message: 'Sessão necessária' })

@@ -16,7 +16,7 @@ enable_signup = true
 
 [auth.email]
 enable_confirmations = true
-enable_signup = false
+enable_signup = true
 
 [auth.external.discord]
 enabled = true

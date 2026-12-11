@@ -101,13 +101,13 @@ strong { overflow-wrap: anywhere; }
 .outcome.loss { color: #ffb8a6; }
 .manual-field:first-child { flex: 1 1 12rem; }
 .manual-field { display: grid; gap: .4rem; flex: 1 1 8rem; min-width: 0; }
-.invites span { min-width: 0; }
 table { width: 100%; margin-top: .65rem; border-collapse: collapse; font-size: clamp(.76rem, 3vw, 1rem); }
 th, td { border-bottom: 1px solid var(--border); text-align: right; padding: .6rem .25rem; }
 th:first-child { text-align: left; overflow-wrap: anywhere; max-width: 9rem; }
 .banner { padding: .65rem .85rem; background: #31291e; border: 1px solid #826741; border-radius: .45rem; overflow-wrap: anywhere; }
 .entry { display: grid; align-content: center; gap: 1rem; max-width: 30rem; min-height: 95vh; margin-inline: auto; padding: 1rem; }
 .entry-panel { display: grid; gap: 1rem; }
+.auth-form { display: grid; gap: .8rem; }
 .entry-panel h1 { font-size: clamp(1.85rem, 6vw, 2.5rem); }
 .entry-panel [role="status"]:empty { display: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -120,8 +120,6 @@ th:first-child { text-align: left; overflow-wrap: anywhere; max-width: 9rem; }
   .header-content { flex-wrap: wrap; padding-block: .5rem; }
   .plain-list .actions button, .tabs button { font-size: .84rem; padding-inline: .45rem; }
   .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .invites li { flex-wrap: wrap; }
-  .invites li > span { flex: 1 0 100%; }
   .kills-grid small { font-size: .61rem; }
   .turn-actions button { flex: 1 1 auto; }
 }

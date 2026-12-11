@@ -6,7 +6,7 @@ import { asUser, createDatabase } from './postgres.mjs'
 let db
 const owner = randomUUID()
 const friend = randomUUID()
-const outsider = randomUUID()
+const unconfirmed = randomUUID()
 
 const as = (user, query, params) => asUser(db, user, query, params)
 
@@ -16,17 +16,14 @@ async function scalar(user, query, params) {
 
 async function fixture(mode = 'same', names = ['Haru', 'Joy', 'Wector'], start = true) {
   const id = randomUUID()
-  await db.query("insert into groups (id, name) values ($1, 'Roleta de teste')", [id])
-  await db.query("insert into group_invites (group_id, email) values ($1, 'owner@example.com'), ($1, 'friend@example.com')", [id])
-  await claim(owner)
-  await claim(friend)
+  await db.exec('update public.groups set shared = false where shared')
+  await db.query("insert into groups (id, name, shared) values ($1, 'Roleta de teste', true)", [id])
   for (const name of names) await as(owner, "select edit_lineup($1, 'add', p_name => $2)", [id, name])
   if (mode) await as(owner, 'select choose_mode($1, $2)', [id, mode])
   if (start) await spinFirst(id)
   return id
 }
 
-const claim = user => as(user, 'select claim_invites()')
 const state = (id, user = owner) => scalar(user, 'select group_state($1) as value', [id])
 const spinFirst = (id, user = owner) => scalar(user, 'select start_session($1) as value', [id])
 const oldMatch = (id, player, kills, operation = randomUUID()) =>
@@ -48,9 +45,10 @@ function samePlayers(queue, players) {
 
 before(async () => {
   db = await createDatabase(process.env.ROULETTE_TEST_DATABASE_URL)
-  for (const [user, email] of [[owner, 'owner'], [friend, 'friend'], [outsider, 'outsider']]) {
+  for (const [user, email] of [[owner, 'owner'], [friend, 'friend']]) {
     await db.query("insert into auth.users values ($1, $2 || '@example.com', now())", [user, email])
   }
+  await db.query("insert into auth.users values ($1, 'pending@example.com', null)", [unconfirmed])
 })
 
 after(() => db?.close())
@@ -260,27 +258,28 @@ test('14 · outro cliente recupera a sessão salva durante a rodada e aguardando
   assert.deepEqual(next.players, waiting.players)
 })
 
-test('15 · convites individuais, permissões iguais e isolamento por grupo', async () => {
+test('15 · a mesma roleta para contas verificadas, sem acesso anônimo nem exposição de convites antigos', async () => {
   const id = await fixture()
+  await db.query("insert into group_invites (group_id, email) values ($1, 'legacy@example.com')", [id])
+  const { rows: [privateGroup] } = await db.query("insert into groups (name) values ('Grupo antigo') returning id")
   assert.deepEqual(await state(id, friend), await state(id))
   await act(id, 'record', 2, undefined, friend)
   assert.equal((await state(id)).matches.length, 1)
-  await as(friend, "select manage_invite($1, ' Other@Example.com ', false)", [id])
-  assert.ok((await state(id)).invites.some(invite => invite.email === 'other@example.com' && !invite.accepted))
-  await as(owner, "select manage_invite($1, 'other@example.com', true)", [id])
-  assert.equal(await state(id, outsider), null)
-  assert.deepEqual(await as(outsider, 'select * from sessions where group_id = $1', [id]), [])
-  await assert.rejects(spinFirst(id, outsider), /GROUP_ACCESS_DENIED/)
+  assert.deepEqual((await state(id, friend)).invites, [])
+  await assert.rejects(as(friend, 'select * from group_invites'), /permission denied/)
+  await assert.rejects(as(friend, "select manage_invite($1, 'other@example.com', false)", [id]), /permission denied/)
+  assert.equal(await state(privateGroup.id, friend), null)
+  assert.equal(await state(id, unconfirmed), null)
+  assert.deepEqual(await as(unconfirmed, 'select * from sessions where group_id = $1', [id]), [])
+  await assert.rejects(spinFirst(id, unconfirmed), /GROUP_ACCESS_DENIED/)
+  await assert.rejects(db.transaction(async tx => {
+    await tx.exec('set local role anon')
+    await tx.query('select * from public.groups')
+  }), /permission denied/)
   await assert.rejects(as(friend, 'update groups set name = $2 where id = $1', [id, 'Escrita direta']), /permission denied/)
-  await db.query("update auth.users set email = 'changed@example.com' where id = $1", [friend])
-  try {
-    assert.equal(await state(id, friend), null)
-    await as(owner, "select manage_invite($1, 'changed@example.com', false)", [id])
-    await claim(friend)
-    assert.equal((await state(id, friend)).group.id, id)
-  } finally {
-    await db.query("update auth.users set email = 'friend@example.com' where id = $1", [friend])
-  }
+  await assert.rejects(db.query("insert into groups (name, shared) values ('Outra roleta', true)"), {
+    code: '23505', constraint: 'one_shared_roulette',
+  })
 })
 
 test('16 · duas solicitações de início resultam em uma sessão ativa', async () => {
