@@ -1,6 +1,32 @@
-# Roleta de Killer para Dead by Daylight
+<h1 align="center">🎲 Roleta de Killer</h1>
 
-Aplicação web para sortear a ordem dos killers de um grupo, compartilhar a fila entre aparelhos e registrar resultados. A primeira versão inclui histórico e placar acumulado por jogador. As propostas para a interface, o registro de partidas e os rankings estão nas [melhorias para versões futuras](docs/brainstorm.md#melhorias-para-versões-futuras).
+<p align="center"><strong>Quem vai ser o próximo killer do grupo em Dead by Daylight?</strong></p>
+
+<p align="center">
+  <a href="https://giphy.com/gifs/deadbydaylight-ring-sadako-ringu-AQPoWecHvBGcGgm1KU">
+    <img src="https://media2.giphy.com/media/AQPoWecHvBGcGgm1KU/giphy.gif" alt="Sadako saindo do poço em Dead by Daylight" width="560">
+  </a>
+  <br>
+  <sub><a href="https://giphy.com/gifs/deadbydaylight-ring-sadako-ringu-AQPoWecHvBGcGgm1KU">Sadako Rising · GIF oficial de Dead by Daylight no GIPHY</a></sub>
+</p>
+
+<p align="center">
+  <a href="#como-jogar">Como jogar</a> ·
+  <a href="#executar-localmente">Executar localmente</a> ·
+  <a href="#build-e-testes">Build e testes</a>
+</p>
+
+---
+
+## Como jogar
+
+1. **Monte a lista.** Entre com Discord ou e-mail e adicione pelo menos dois participantes.
+2. **Gire a roleta.** Escolha entre **Mesma ordem** e **Sortear a cada rodada**. A fila compartilhada mostra quem joga agora e quem vem a seguir.
+3. **Registre a partida.** Informe de 0 a 4 eliminações. A roleta classifica o resultado como derrota, empate ou vitória e atualiza o histórico e o placar por jogador.
+
+Você também pode pular a vez, avançar sem registrar, desfazer o último registro ou adicionar uma partida antiga.
+
+**Tecnologias** · React, TypeScript, Vite e Supabase
 
 ## Executar localmente
 
@@ -58,4 +84,8 @@ npm run test:e2e
 - `npm run test:e2e` usa viewport de 360 × 800, dois perfis de navegador e um banco de teste. Cadastro e login com senha, Discord OAuth com PKCE, REST e Realtime usam serviços simulados. Defina `E2E_BROWSER=msedge` para usar um Edge instalado.
 - Para testar as operações com Supabase real, use uma instância descartável migrada e com a roleta inicial vazia. Preencha `.env.local` e libere a porta 5173. Defina `E2E_LIVE=1`, `E2E_DATABASE_URL` com a URL do PostgreSQL dessa instância e `E2E_DISCORD_ACCOUNTS` com um array JSON de dois objetos `{ "email": "...", "storageState": "..." }`. Capture os arquivos de sessão pelo Playwright após o login de duas contas confirmadas no mesmo app local. Use arquivos ignorados pelo Git, como `.env.e2e-primeiro.json`, pois contêm sessões autenticadas.
 
-As regras e a matriz dos 18 critérios estão no [DEFINE](docs/define.md). Os detalhes de arquitetura e os cenários estão no [DESIGN](docs/design.md).
+## Documentação do projeto
+
+- Regras da roleta e matriz dos 18 critérios em [DEFINE](docs/define.md).
+- Arquitetura e cenários de teste em [DESIGN](docs/design.md).
+- Ideias para a interface, o registro de partidas e os rankings em [Melhorias para versões futuras](docs/brainstorm.md#melhorias-para-versões-futuras).
