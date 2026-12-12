@@ -40,9 +40,14 @@ O histórico pode mostrar **Últimas partidas**, com entradas como “Haru · 2 
 - Salvar o histórico no navegador para consultar depois. Salvar também os nomes do grupo pouparia digitação na sessão seguinte.
 - Decidir se **Desfazer última ação** entra na primeira versão. Ao desfazer um registro de eliminações feito durante a rodada, a proposta é corrigir o histórico e o placar e devolver a vez a quem fez a partida.
 
-## Ideias para a próxima versão
+## Melhorias para versões futuras
 
-- **Ranking da sessão.** Mostrar uma classificação dos jogadores com base nos resultados da sessão. Os critérios de classificação e desempate ficam para a definição da próxima versão.
+1. **Interface temática.** Melhorar a apresentação da Roleta com uma identidade visual inspirada na atmosfera de Dead by Daylight, tanto no celular quanto no computador.
+2. **Resultados dos sobreviventes.** Ampliar o registro de partida para informar, além das eliminações do killer, quais jogadores participaram como sobreviventes e quais escaparam. Usar esses resultados no ranking de sobreviventes.
+3. **Rankings por função.** Criar duas classificações de jogadores, uma como sobrevivente e outra como killer. Definir a pontuação, os desempates e o período dos rankings na próxima especificação.
+4. **Personagem killer usado.** Permitir selecionar, ao registrar a partida, qual personagem killer foi usado. Salvar essa escolha no histórico junto ao jogador que o controlou.
+
+Os registros atuais já trazem as eliminações do killer. O tratamento das partidas antigas que não identificam os sobreviventes nem o personagem usado será definido junto com as regras dos rankings.
 
 ## Exemplos para a primeira spec
 

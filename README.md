@@ -1,6 +1,6 @@
 # Roleta de Killer para Dead by Daylight
 
-Aplicação web para sortear a ordem dos killers de um grupo, compartilhar a fila entre aparelhos e registrar resultados. A primeira versão inclui histórico e placar acumulado por jogador. O ranking da sessão fica para uma versão futura.
+Aplicação web para sortear a ordem dos killers de um grupo, compartilhar a fila entre aparelhos e registrar resultados. A primeira versão inclui histórico e placar acumulado por jogador. As propostas para a interface, o registro de partidas e os rankings estão nas [melhorias para versões futuras](docs/brainstorm.md#melhorias-para-versões-futuras).
 
 ## Executar localmente
 
