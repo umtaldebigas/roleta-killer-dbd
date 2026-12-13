@@ -44,11 +44,21 @@ Um registro pela fila salva a cópia do estado anterior antes de mover a fila ou
 | --- | --- |
 | Grupo e acesso | Uma linha em `groups` pode ser marcada como compartilhada. RLS e RPCs consultam essa marcação e o status de verificação do e-mail na conta autenticada. E-mails de convites antigos ficam restritos ao banco administrativo. |
 | Jogador | ID estável, grupo, nome e presença na lista atual de preparação. Retirar da lista preserva o cadastro para partidas antigas e referências históricas. |
-| Sessão | ID, grupo, fase, modo, participantes fixados no primeiro giro, ordem original, número da rodada, fila pendente ordenada, pulos consecutivos, último jogador a jogar e versão da fila. O banco garante no máximo uma sessão ativa por grupo, contando as fases em andamento e aguardando giro. |
-| Partida | ID, grupo, jogador, eliminações inteiras de 0 a 4, origem pela fila ou lançamento antigo e instante de lançamento. A origem pela fila identifica também a sessão e a rodada. |
-| Desfazer | Até uma opção por sessão ativa, contendo o ID da partida e a cópia da fase, rodada, fila pendente, pulos e último jogador anteriores ao registro. A versão da fila continua crescente ao desfazer. |
+| Sessão | ID, grupo, fase, modo, participantes fixados no primeiro giro, ordem original, número da rodada, fila pendente ordenada, pulos consecutivos, último jogador a jogar, killer escolhido para a vez atual e versão da fila. O banco garante no máximo uma sessão ativa por grupo, contando as fases em andamento e aguardando giro. |
+| Partida | ID, grupo, jogador, killer escolhido, eliminações inteiras de 0 a 4, origem pela fila ou lançamento antigo e instante de lançamento. A origem pela fila identifica também a sessão e a rodada. |
+| Desfazer | Até uma opção por sessão ativa, contendo o ID da partida e a cópia da fase, rodada, fila pendente, pulos, último jogador e killer escolhido anteriores ao registro. A versão da fila continua crescente ao desfazer. |
 
 O resultado é derivado das eliminações. De 0 a 1 é derrota, 2 é empate e de 3 a 4 é vitória. O placar agrega as partidas persistidas por grupo, jogador e resultado.
+
+## Killer jogado
+
+O cadastro de jogadores identifica quem joga. O catálogo em [`src/killers.ts`](../src/killers.ts) associa o identificador do personagem ao nome de exibição e ao arquivo em [`public/dbd/killers`](../public/dbd/killers). Os personagens sem retrato no arquivo fornecido usam o ícone padrão da interface.
+
+A alteração `queue_action('set_killer')` grava `sessions.killer_id` durante uma vez ativa. A operação verifica a versão da sessão, incrementa a revisão do grupo e os clientes recarregam o estado via Realtime. Escolher novamente o mesmo killer dispensa uma nova revisão. A escolha preserva a opção de desfazer o último resultado.
+
+Ao registrar o resultado, o banco copia o identificador para `matches.killer_id` na mesma transação que avança a fila. A nova vez começa com a escolha vazia. O avanço ou o pulo também limpam a escolha. Desfazer restaura o killer da vez reaberta a partir da cópia do estado.
+
+Ao adicionar uma partida antiga, `add_old_match` recebe o killer opcional e inclui esse valor na verificação de reenvio da operação. O banco valida os IDs pelo domínio `roleta_private.killer_id`. Registros anteriores à migração têm valor nulo e aparecem no histórico com os dados já cadastrados.
 
 ## Persistência e concorrência
 
@@ -84,3 +94,5 @@ Os cenários abaixo cobrem os critérios do DEFINE na ordem em que aparecem. Os 
 | 16. Inícios simultâneos | Enviar dois primeiros giros para o mesmo grupo. Conferir no banco uma única sessão ativa e a mesma sessão nas duas telas atualizadas. |
 | 17. Ações concorrentes na mesma vez | Enviar registro e pulo com a mesma versão. Conferir uma única alteração, conflito na segunda solicitação, aviso e atualização do outro cliente. |
 | 18. Partida antiga de jogador fora da lista | Remover um jogador da lista de preparação e lançar uma partida para ele durante uma sessão. Conferir histórico e placar atualizados e lista e fila preservadas. |
+
+Os testes do killer jogado verificam rejeição de ID inválido, sincronização entre contas, conflito por versão desatualizada, persistência no histórico, restauração ao desfazer e reenvio idempotente de partida antiga. No navegador, o teste de dois clientes também confere o carregamento do retrato, a retomada após recarregar e os dois tipos de registro.

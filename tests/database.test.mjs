@@ -34,6 +34,13 @@ async function act(group, action, kills = null, session, user = owner) {
   return as(user, 'select queue_action($1, $2, $3, $4, $5)', [group, current.id, current.version, action, kills])
 }
 
+async function chooseKiller(group, killer, session, user = owner) {
+  const current = session ?? (await state(group, user)).session
+  return as(user, "select queue_action($1, $2, $3, 'set_killer', p_killer_id => $4)", [
+    group, current.id, current.version, killer,
+  ])
+}
+
 function restored(session) {
   const { version, can_undo, ...fields } = session
   return fields
@@ -52,6 +59,43 @@ before(async () => {
 })
 
 after(() => db?.close())
+
+test('killer da vez é compartilhado, registrado no histórico e restaurado ao desfazer', async () => {
+  const id = await fixture()
+  const { session: initial } = await state(id)
+  await assert.rejects(chooseKiller(id, 'desconhecido'), /valid_killer_id/)
+  await chooseKiller(id, 'huntress')
+  const { session: selected } = await state(id, friend)
+  assert.equal(selected.killer_id, 'huntress')
+  await assert.rejects(act(id, 'record', 4, initial, friend), /QUEUE_CONFLICT/)
+
+  await act(id, 'record', 2)
+  const recorded = await state(id, friend)
+  assert.equal(recorded.matches[0].player_id, initial.queue[0])
+  assert.equal(recorded.matches[0].killer_id, 'huntress')
+  assert.equal(recorded.session.killer_id, null)
+
+  await chooseKiller(id, 'dredge', recorded.session, friend)
+  await act(id, 'undo')
+  const undone = await state(id, friend)
+  assert.deepEqual(restored(undone.session), restored(selected))
+  assert.deepEqual(undone.matches, [])
+  await act(id, 'skip')
+  assert.equal((await state(id)).session.killer_id, null)
+})
+
+test('nova tentativa de registrar partida antiga preserva o mesmo killer', async () => {
+  const id = await fixture()
+  const { players: [player] } = await state(id)
+  const operation = randomUUID()
+  const save = killer => scalar(owner, 'select add_old_match($1, $2, $3, $4, $5) as value', [
+    id, player.id, 4, operation, killer,
+  ])
+  const match = await save('dredge')
+  assert.equal(await save('dredge'), match)
+  await assert.rejects(save('huntress'), /OPERATION_ALREADY_USED/)
+  assert.deepEqual((await state(id, friend)).matches.map(({ id, killer_id }) => [id, killer_id]), [[match, 'dredge']])
+})
 
 test('01 · zero ou um participante impede o primeiro giro no banco', async () => {
   const id = await fixture('same', [], false)

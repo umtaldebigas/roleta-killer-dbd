@@ -13,7 +13,8 @@
 <p align="center">
   <a href="#como-jogar">Como jogar</a> ·
   <a href="#executar-localmente">Executar localmente</a> ·
-  <a href="#build-e-testes">Build e testes</a>
+  <a href="#build-e-testes">Build e testes</a> ·
+  <a href="#publicação">Publicação</a>
 </p>
 
 ---
@@ -22,13 +23,14 @@
 
 1. **Monte a lista.** Entre com Discord ou e-mail e adicione pelo menos dois participantes.
 2. **Gire a roleta.** Escolha entre **Mesma ordem** e **Sortear a cada rodada**. A fila compartilhada mostra quem joga agora e quem vem a seguir.
-3. **Registre a partida.** Informe de 0 a 4 eliminações. A roleta classifica o resultado como derrota, empate ou vitória e atualiza o histórico e o placar por jogador.
+3. **Escolha o killer jogado.** Na vez atual, selecione o personagem usado pelo jogador. A escolha e o retrato aparecem para o grupo e continuam disponíveis após recarregar a página.
+4. **Registre a partida.** Informe de 0 a 4 eliminações. O histórico mostra o jogador, o killer escolhido, o retrato e o resultado. O placar reúne vitórias, empates e derrotas por jogador.
 
-Você também pode pular a vez, avançar sem registrar, desfazer o último registro ou adicionar uma partida antiga.
+O campo **Killer jogado** é opcional e também aparece em **Adicionar partida**. Ao pular a vez ou avançar sem registrar, a escolha é limpa. Ao desfazer um resultado, a roleta volta à vez anterior e recupera a escolha daquele jogador.
 
 **Tecnologias** · React, TypeScript, Vite e Supabase
 
-Os ícones da interface são de Dead by Daylight, da Behaviour Interactive, e vieram da coleção *Ultimate Dead by Daylight Assets Collection (v10.3.2)*.
+Os ícones e retratos são de Dead by Daylight, da Behaviour Interactive, e vieram da coleção *Ultimate Dead by Daylight Assets Collection (v10.3.2)*. O seletor inclui os 45 killers do patch e usa o ícone padrão para os sete sem retrato no arquivo fornecido. [Elenco do patch 10.3.2](https://deadby.me/killers)
 
 ## Executar localmente
 
@@ -82,9 +84,15 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-- `npm test` aplica as migrações no PostgreSQL embarcado (PGlite) e executa os 18 cenários SQL. Para executar a mesma suíte com conexões PostgreSQL independentes, defina `ROULETTE_TEST_DATABASE_URL` com a URL administrativa de uma instância PostgreSQL vazia e descartável. A suíte cria as tabelas e os papéis de teste.
+- `npm test` aplica as migrações no PostgreSQL embarcado (PGlite) e executa os 20 cenários SQL. Para executar a mesma suíte com conexões PostgreSQL independentes, defina `ROULETTE_TEST_DATABASE_URL` com a URL administrativa de uma instância PostgreSQL vazia e descartável. A suíte cria as tabelas e os papéis de teste.
 - `npm run test:e2e` usa viewport de 360 × 800, dois perfis de navegador e um banco de teste. Cadastro e login com senha, Discord OAuth com PKCE, REST e Realtime usam serviços simulados. Defina `E2E_BROWSER=msedge` para usar um Edge instalado.
 - Para testar as operações com Supabase real, use uma instância descartável migrada e com a roleta inicial vazia. Preencha `.env.local` e libere a porta 5173. Defina `E2E_LIVE=1`, `E2E_DATABASE_URL` com a URL do PostgreSQL dessa instância e `E2E_DISCORD_ACCOUNTS` com um array JSON de dois objetos `{ "email": "...", "storageState": "..." }`. Capture os arquivos de sessão pelo Playwright após o login de duas contas confirmadas no mesmo app local. Use arquivos ignorados pelo Git, como `.env.e2e-primeiro.json`, pois contêm sessões autenticadas.
+
+## Publicação
+
+1. Aplique a [migração de killers](supabase/migrations/20261213015500_match_killers.sql) no projeto Supabase usado pelo site. O histórico hospedado inclui versões geradas pelo Supabase para migrações aplicadas diretamente. Compare os nomes e as versões antes de usar `npx supabase db push` para evitar reaplicar uma migração. Em produção, confira que `sessions.killer_id` e `matches.killer_id` estão disponíveis antes de publicar o frontend.
+2. Publique o build no Netlify com `npm run build` e diretório de publicação `dist`. Configure `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` no ambiente de build.
+3. Confira a versão publicada em [Roleta de Killer](https://roleta-killer-dbd.netlify.app/). Em um ambiente de teste, valide a seleção, a sincronização entre dois clientes e o histórico após registrar o resultado.
 
 ## Documentação do projeto
 

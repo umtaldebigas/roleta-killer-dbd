@@ -1,6 +1,6 @@
 export type Mode = 'same' | 'reshuffle'
 export type Outcome = 'win' | 'draw' | 'loss'
-export type QueueAction = 'record' | 'advance' | 'skip' | 'undo' | 'spin' | 'end'
+export type QueueAction = 'record' | 'advance' | 'skip' | 'undo' | 'spin' | 'end' | 'set_killer'
 
 export interface Group {
   id: string
@@ -25,6 +25,7 @@ export interface RoundSession {
   round: number
   consecutive_skips: number
   last_played: string | null
+  killer_id: string | null
   can_undo: boolean
   version: number
 }
@@ -32,6 +33,7 @@ export interface RoundSession {
 export interface Match {
   id: string
   player_id: string
+  killer_id: string | null
   kills: number
   result: Outcome
   source: 'queue' | 'manual'

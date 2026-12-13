@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { killsOptions, modeLabels, outcomeLabels, scoreboard } from './model'
 import type { GroupState, Mode, Player, QueueAction, RoundSession } from './model'
+import { killerById, killers } from './killers'
 import { useGroup } from './useGroup'
 import type { Run } from './useGroup'
 
@@ -61,32 +62,48 @@ function Preparation({ state, busy, run }: { state: GroupState; busy: boolean; r
   </>
 }
 
+function KillerSelect({ value, disabled, onChange }: {
+  value: string | null; disabled: boolean; onChange: (id: string | null) => void
+}) {
+  return <label>Killer jogado
+    <select value={value ?? ''} disabled={disabled} onChange={event => onChange(event.target.value || null)}>
+      <option value="">Não informado</option>
+      {killers.map(killer => <option key={killer.id} value={killer.id}>{killer.name}</option>)}
+    </select>
+  </label>
+}
+
 function Turn({ session, playerName, busy, run }: {
   session: RoundSession; playerName: (id: string) => string; busy: boolean; run: Run
 }) {
   const [ending, setEnding] = useState(false)
-  const act = (action: QueueAction, kills?: number) => run('queue_action', {
-    p_action: action, p_session: session.id, p_version: session.version,
-    ...(kills === undefined ? {} : { p_kills: kills }),
+  const act = (action: QueueAction, args: { p_kills?: number; p_killer_id?: string | null } = {}) => run('queue_action', {
+    p_action: action, p_session: session.id, p_version: session.version, ...args,
   })
   const playing = session.phase === 'playing'
+  const killer = playing && session.killer_id ? killerById.get(session.killer_id) : undefined
   return <>
     <section className="panel turn-panel">
       <div className="turn-identity">
-        <p className="eyebrow">{playing ? 'Killer atual' : 'Próximo giro'}</p>
+        <p className="eyebrow">{playing ? 'Jogador da vez' : 'Próximo giro'}</p>
         <h2 className="killer" aria-live="polite">{session.queue[0] ? playerName(session.queue[0]) : 'Rodada encerrada'}</h2>
+        {playing && <div className="turn-killer-field">
+          <KillerSelect value={session.killer_id} disabled={busy}
+            onChange={id => void act('set_killer', { p_killer_id: id })} />
+        </div>}
         {playing && <p className="next">A seguir <strong>{session.queue[1] ? playerName(session.queue[1]) : 'Última vez da rodada'}</strong></p>}
       </div>
-      <div className="ritual-seal" aria-hidden="true">
-        <img src={playing ? '/dbd/killer.png' : '/dbd/skill-check.png'} alt="" />
-      </div>
+      {killer?.portrait ? <img className="turn-portrait" src={killer.portrait} alt={killer.name} /> :
+        <div className="ritual-seal" aria-hidden="true">
+          <img src={playing ? '/dbd/killer.png' : '/dbd/skill-check.png'} alt="" />
+        </div>}
     </section>
     <section className="panel turn-controls" aria-label="Ações da rodada">
       {playing ? <>
         <fieldset className="result-form" disabled={busy}>
           <legend><span className="with-icon"><img className="dbd-icon" src="/dbd/hooks.png" alt="" />Registrar resultado</span></legend>
           <div className="kills-grid">{killsOptions.map(kills => <button key={kills} type="button"
-            aria-label={`Registrar ${kills} ${kills === 1 ? 'eliminação' : 'eliminações'}`} onClick={() => void act('record', kills)}>
+            aria-label={`Registrar ${kills} ${kills === 1 ? 'eliminação' : 'eliminações'}`} onClick={() => void act('record', { p_kills: kills })}>
             <strong>{kills}</strong><small>{outcomeLabels[kills < 2 ? 'loss' : kills === 2 ? 'draw' : 'win']}</small>
           </button>)}</div>
         </fieldset>
@@ -120,14 +137,15 @@ function Turn({ session, playerName, busy, run }: {
   </>
 }
 
-type ManualDraft = { player: string; kills: string; operation: string }
-const blankDraft: ManualDraft = { player: '', kills: '', operation: '' }
+type ManualDraft = { player: string; kills: string; killer: string | null; operation: string }
+const blankDraft: ManualDraft = { player: '', kills: '', killer: null, operation: '' }
 
 function OldMatch({ players, busy, run, draftKey }: { players: Player[]; busy: boolean; run: Run; draftKey: string }) {
   const [draft, setDraft] = useState<ManualDraft>(() => {
-    try { return JSON.parse(localStorage.getItem(draftKey) ?? 'null') ?? blankDraft } catch { return blankDraft }
+    try { return { ...blankDraft, ...JSON.parse(localStorage.getItem(draftKey) ?? 'null') } } catch { return blankDraft }
   })
   const edit = (fields: Partial<ManualDraft>) => setDraft(previous => ({ ...previous, ...fields, operation: '' }))
+  const killer = draft.killer ? killerById.get(draft.killer) : undefined
   return <section className="tab-content"><h2>Adicionar partida antiga</h2>
     {players.length === 0 ? <p className="empty">Cadastre um participante para adicionar partidas.</p> :
       <form className="manual-form" onSubmit={async event => {
@@ -135,17 +153,23 @@ function OldMatch({ players, busy, run, draftKey }: { players: Player[]; busy: b
         const pending = { ...draft, operation: draft.operation || crypto.randomUUID() }
         setDraft(pending)
         localStorage.setItem(draftKey, JSON.stringify(pending))
-        if (await run('add_old_match', { p_player: pending.player, p_kills: Number(pending.kills), p_operation: pending.operation },
+        if (await run('add_old_match', {
+          p_player: pending.player, p_kills: Number(pending.kills), p_operation: pending.operation, p_killer_id: pending.killer,
+        },
           'Partida antiga adicionada.')) {
           localStorage.removeItem(draftKey)
           setDraft(blankDraft)
         }
       }}>
-        <div className="manual-field"><label htmlFor="manual-player">Killer</label>
+        <div className="manual-field"><label htmlFor="manual-player">Jogador</label>
           <select id="manual-player" value={draft.player} required disabled={busy} onChange={event => edit({ player: event.target.value })}>
           <option value="">Selecione um jogador</option>
           {players.map(player => <option key={player.id} value={player.id}>{player.name}{player.in_lineup ? '' : ' (fora da lista)'}</option>)}
         </select></div>
+        <div className="manual-killer-field">
+          {killer && <img className="match-portrait" src={killer.portrait ?? '/dbd/killer.png'} alt="" />}
+          <KillerSelect value={draft.killer} disabled={busy} onChange={id => edit({ killer: id })} />
+        </div>
         <div className="manual-field"><label htmlFor="manual-kills">Eliminações</label>
           <select id="manual-kills" value={draft.kills} required disabled={busy} onChange={event => edit({ kills: event.target.value })}>
           <option value="">Selecione</option>
@@ -165,18 +189,26 @@ function Consultations({ state, playerName, busy, run, draftKey }: {
       <button key={label} aria-pressed={panel === label} onClick={() => setPanel(label)}>{label}</button>)}</nav>
     {panel === 'Histórico' && <section className="tab-content"><h2>Histórico de partidas</h2>
       {state.matches.length === 0 ? <p className="empty">Nenhuma partida registrada.</p> : <ul className="plain-list history">
-        {state.matches.map(match => <li key={match.id}><span><strong>{playerName(match.player_id)}</strong>
-          <small>{match.source === 'manual' ? 'Partida antiga' : `Rodada ${match.round}`} · {new Intl.DateTimeFormat('pt-BR', {
-            dateStyle: 'short', timeStyle: 'short',
-          }).format(new Date(match.created_at))}</small></span>
-          <span className="match-result"><span>{match.kills} {match.kills === 1 ? 'eliminação' : 'eliminações'}</span>
-            <strong className={`outcome ${match.result}`}>{outcomeLabels[match.result]}</strong></span>
-        </li>)}
+        {state.matches.map(match => {
+          const killer = match.killer_id ? killerById.get(match.killer_id) : undefined
+          return <li key={match.id}>
+            <div className="match-identity">
+              {killer && <img className="match-portrait" src={killer.portrait ?? '/dbd/killer.png'} alt="" loading="lazy" />}
+              <div><strong>{playerName(match.player_id)}</strong>
+                {killer && <span className="match-killer">{killer.name}</span>}
+                <small>{match.source === 'manual' ? 'Partida antiga' : `Rodada ${match.round}`} · {new Intl.DateTimeFormat('pt-BR', {
+                  dateStyle: 'short', timeStyle: 'short',
+                }).format(new Date(match.created_at))}</small></div>
+            </div>
+            <span className="match-result"><span>{match.kills} {match.kills === 1 ? 'eliminação' : 'eliminações'}</span>
+              <strong className={`outcome ${match.result}`}>{outcomeLabels[match.result]}</strong></span>
+          </li>
+        })}
       </ul>}
     </section>}
     {panel === 'Placar' && <section className="tab-content"><h2>Placar por jogador</h2>
       {state.players.length === 0 ? <p className="empty">Nenhum jogador cadastrado.</p> : <table>
-        <thead><tr><th scope="col">Killer</th><th scope="col">Vitórias</th><th scope="col">Empates</th><th scope="col">Derrotas</th></tr></thead>
+        <thead><tr><th scope="col">Jogador</th><th scope="col">Vitórias</th><th scope="col">Empates</th><th scope="col">Derrotas</th></tr></thead>
         <tbody>{scoreboard(state).map(score => <tr key={score.id}><th scope="row">{score.name}</th>
           <td>{score.win}</td><td>{score.draw}</td><td>{score.loss}</td></tr>)}</tbody>
       </table>}

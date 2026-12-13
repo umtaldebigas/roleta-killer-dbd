@@ -135,6 +135,17 @@ button.with-icon { justify-content: center; }
 }
 .turn-identity { min-width: 0; }
 .killer { font: 700 clamp(2.15rem, 5vw, 4.8rem)/.94 var(--display); letter-spacing: -.065em; margin-bottom: .85rem; }
+.turn-killer-field { max-width: 17rem; margin-bottom: .65rem; }
+.turn-killer-field select { padding-inline: .45rem; }
+.turn-portrait {
+  display: block;
+  justify-self: center;
+  width: min(100%, 14rem);
+  aspect-ratio: 1;
+  object-fit: contain;
+  border: 1px solid var(--accent-border);
+  background: radial-gradient(circle, #772d3b 0%, #1d1419 78%);
+}
 .ritual-seal {
   position: relative;
   isolation: isolate;
@@ -191,6 +202,17 @@ button.with-icon { justify-content: center; }
 .tabs button { background: transparent; border-color: transparent; padding-inline: .65rem; }
 .tabs button[aria-pressed="true"] { color: var(--accent); background: var(--accent-surface); border-color: var(--accent-border); }
 .tab-content { margin-top: 1.15rem; }
+.match-identity { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+.match-killer { display: block; color: var(--accent); font-size: .9rem; overflow-wrap: anywhere; }
+.match-portrait {
+  display: block;
+  flex: none;
+  width: 2.75rem;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border: 1px solid var(--border);
+  background: var(--accent-surface);
+}
 .match-result { text-align: right; }
 .outcome { display: block; font-size: .85rem; }
 .outcome.win { color: #c2e3ad; }
@@ -198,6 +220,8 @@ button.with-icon { justify-content: center; }
 .outcome.loss { color: var(--accent); }
 .manual-field:first-child { flex: 1 1 12rem; }
 .manual-field { display: grid; gap: .4rem; flex: 1 1 8rem; min-width: 0; }
+.manual-killer-field { display: flex; align-items: end; gap: .5rem; flex: 1 1 12rem; min-width: 0; }
+.manual-killer-field label { flex: 1; min-width: 0; }
 table { width: 100%; margin-top: .65rem; border-collapse: collapse; font-size: clamp(.76rem, 3vw, 1rem); }
 th, td { border-bottom: 1px solid var(--border); text-align: right; padding: .6rem .25rem; }
 th:first-child { text-align: left; overflow-wrap: anywhere; max-width: 9rem; }
