@@ -50,9 +50,9 @@ Um registro pela fila salva a cópia do estado anterior antes de mover a fila ou
 
 O resultado é derivado das eliminações. De 0 a 1 é derrota, 2 é empate e de 3 a 4 é vitória. O placar agrega as partidas persistidas por grupo, jogador e resultado.
 
-## Killer jogado
+## Assassino jogado
 
-O cadastro de jogadores identifica quem joga. O catálogo em [`src/killers.ts`](../src/killers.ts) associa o identificador do personagem ao nome de exibição e ao arquivo em [`public/dbd/killers`](../public/dbd/killers). Os personagens sem retrato no arquivo fornecido usam o ícone padrão da interface.
+O cadastro de jogadores identifica quem joga. O catálogo em [`src/killers.ts`](../src/killers.ts) associa o identificador do personagem ao nome de exibição em português do Brasil e ao arquivo em [`public/dbd/killers`](../public/dbd/killers). Os retratos WebP vêm do [catálogo oficial](https://deadbydaylight.com/game/characters/). O Cenobita, o Cara Legal e o Vulto mantêm os arquivos PNG da coleção fornecida. Partidas salvas usam os mesmos identificadores e passam a exibir os retratos e nomes atualizados.
 
 A alteração `queue_action('set_killer')` grava `sessions.killer_id` durante uma vez ativa. A operação verifica a versão da sessão, incrementa a revisão do grupo e os clientes recarregam o estado via Realtime. Escolher novamente o mesmo killer dispensa uma nova revisão. A escolha preserva a opção de desfazer o último resultado.
 

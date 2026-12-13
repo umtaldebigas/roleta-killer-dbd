@@ -65,7 +65,7 @@ function Preparation({ state, busy, run }: { state: GroupState; busy: boolean; r
 function KillerSelect({ value, disabled, onChange }: {
   value: string | null; disabled: boolean; onChange: (id: string | null) => void
 }) {
-  return <label>Killer jogado
+  return <label>Assassino jogado
     <select value={value ?? ''} disabled={disabled} onChange={event => onChange(event.target.value || null)}>
       <option value="">Não informado</option>
       {killers.map(killer => <option key={killer.id} value={killer.id}>{killer.name}</option>)}
@@ -93,7 +93,7 @@ function Turn({ session, playerName, busy, run }: {
         </div>}
         {playing && <p className="next">A seguir <strong>{session.queue[1] ? playerName(session.queue[1]) : 'Última vez da rodada'}</strong></p>}
       </div>
-      {killer?.portrait ? <img className="turn-portrait" src={killer.portrait} alt={killer.name} /> :
+      {killer ? <img className="turn-portrait" src={killer.portrait} alt={killer.name} /> :
         <div className="ritual-seal" aria-hidden="true">
           <img src={playing ? '/dbd/killer.png' : '/dbd/skill-check.png'} alt="" />
         </div>}
@@ -167,7 +167,7 @@ function OldMatch({ players, busy, run, draftKey }: { players: Player[]; busy: b
           {players.map(player => <option key={player.id} value={player.id}>{player.name}{player.in_lineup ? '' : ' (fora da lista)'}</option>)}
         </select></div>
         <div className="manual-killer-field">
-          {killer && <img className="match-portrait" src={killer.portrait ?? '/dbd/killer.png'} alt="" />}
+          {killer && <img className="match-portrait" src={killer.portrait} alt="" />}
           <KillerSelect value={draft.killer} disabled={busy} onChange={id => edit({ killer: id })} />
         </div>
         <div className="manual-field"><label htmlFor="manual-kills">Eliminações</label>
@@ -193,7 +193,7 @@ function Consultations({ state, playerName, busy, run, draftKey }: {
           const killer = match.killer_id ? killerById.get(match.killer_id) : undefined
           return <li key={match.id}>
             <div className="match-identity">
-              {killer && <img className="match-portrait" src={killer.portrait ?? '/dbd/killer.png'} alt="" loading="lazy" />}
+              {killer && <img className="match-portrait" src={killer.portrait} alt="" loading="lazy" />}
               <div><strong>{playerName(match.player_id)}</strong>
                 {killer && <span className="match-killer">{killer.name}</span>}
                 <small>{match.source === 'manual' ? 'Partida antiga' : `Rodada ${match.round}`} · {new Intl.DateTimeFormat('pt-BR', {

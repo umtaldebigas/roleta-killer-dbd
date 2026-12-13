@@ -26,11 +26,11 @@
 3. **Escolha o killer jogado.** Na vez atual, selecione o personagem usado pelo jogador. A escolha e o retrato aparecem para o grupo e continuam disponíveis após recarregar a página.
 4. **Registre a partida.** Informe de 0 a 4 eliminações. O histórico mostra o jogador, o killer escolhido, o retrato e o resultado. O placar reúne vitórias, empates e derrotas por jogador.
 
-O campo **Killer jogado** é opcional e também aparece em **Adicionar partida**. Ao pular a vez ou avançar sem registrar, a escolha é limpa. Ao desfazer um resultado, a roleta volta à vez anterior e recupera a escolha daquele jogador.
+O campo **Assassino jogado** é opcional e também aparece em **Adicionar partida**. Ao pular a vez ou avançar sem registrar, a escolha é limpa. Ao desfazer um resultado, a roleta volta à vez anterior e recupera a escolha daquele jogador.
 
 **Tecnologias** · React, TypeScript, Vite e Supabase
 
-Os ícones e retratos são de Dead by Daylight, da Behaviour Interactive, e vieram da coleção *Ultimate Dead by Daylight Assets Collection (v10.3.2)*. O seletor inclui os 45 killers do patch e usa o ícone padrão para os sete sem retrato no arquivo fornecido. [Elenco do patch 10.3.2](https://deadby.me/killers)
+O seletor exibe os 45 assassinos do patch 10.3.2 em português do Brasil. Os retratos vêm do [catálogo oficial de Dead by Daylight](https://deadbydaylight.com/game/characters/). Os ícones e os retratos do Cenobita, do Cara Legal e do Vulto vêm da coleção *Ultimate Dead by Daylight Assets Collection (v10.3.2)*. Os três assassinos não aparecem no catálogo oficial atual.
 
 ## Executar localmente
 
