@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { killsOptions, modeLabels, outcomeLabels, scoreboard } from './model'
-import type { GroupState, Mode, Player, QueueAction, RoundSession } from './model'
+import type { GroupState, Match, Mode, Player, QueueAction, RoundSession } from './model'
 import { killerById, killers } from './killers'
 import { useGroup } from './useGroup'
 import type { Run } from './useGroup'
@@ -62,11 +62,11 @@ function Preparation({ state, busy, run }: { state: GroupState; busy: boolean; r
   </>
 }
 
-function KillerSelect({ value, disabled, onChange }: {
-  value: string | null; disabled: boolean; onChange: (id: string | null) => void
+function KillerSelect({ value, disabled, onChange, autoFocus }: {
+  value: string | null; disabled: boolean; onChange: (id: string | null) => void; autoFocus?: boolean
 }) {
   return <label>Assassino jogado
-    <select value={value ?? ''} disabled={disabled} onChange={event => onChange(event.target.value || null)}>
+    <select value={value ?? ''} disabled={disabled} autoFocus={autoFocus} onChange={event => onChange(event.target.value || null)}>
       <option value="">Não informado</option>
       {killers.map(killer => <option key={killer.id} value={killer.id}>{killer.name}</option>)}
     </select>
@@ -180,28 +180,67 @@ function OldMatch({ players, busy, run, draftKey }: { players: Player[]; busy: b
   </section>
 }
 
+function MatchEditor({ match, busy, run, onClose }: { match: Match; busy: boolean; run: Run; onClose: () => void }) {
+  const [original] = useState(match)
+  const [kills, setKills] = useState(original.kills)
+  const [killerId, setKillerId] = useState(original.killer_id)
+  const changed = kills !== original.kills || killerId !== original.killer_id
+  return <form className="manual-form match-editor" onSubmit={async event => {
+    event.preventDefault()
+    if (await run('edit_match', {
+      p_match: original.id, p_kills: kills, p_killer_id: killerId,
+      p_previous_kills: original.kills, p_previous_killer_id: original.killer_id,
+    }, 'Partida atualizada.')) onClose()
+  }}>
+    <div className="manual-killer-field">
+      <KillerSelect value={killerId} disabled={busy} onChange={setKillerId} autoFocus />
+    </div>
+    <label className="manual-field">Eliminações
+      <select value={kills} disabled={busy} onChange={event => setKills(Number(event.target.value))}>
+        {killsOptions.map(option => <option key={option}>{option}</option>)}
+      </select>
+    </label>
+    <div className="actions">
+      <button className="primary" disabled={busy || !changed}>Salvar alterações</button>
+      <button type="button" className="quiet" disabled={busy} onClick={onClose}>Cancelar</button>
+    </div>
+  </form>
+}
+
 function Consultations({ state, playerName, busy, run, draftKey }: {
   state: GroupState; playerName: (id: string) => string; busy: boolean; run: Run; draftKey: string
 }) {
   const [panel, setPanel] = useState('Histórico')
+  const [editingId, setEditingId] = useState<string | null>(null)
   return <section className="panel consultations" aria-label="Consultas">
     <nav className="tabs" aria-label="Consultas">{['Histórico', 'Placar', 'Adicionar partida'].map(label =>
-      <button key={label} aria-pressed={panel === label} onClick={() => setPanel(label)}>{label}</button>)}</nav>
+      <button key={label} aria-pressed={panel === label} onClick={() => {
+        if (label !== panel) setEditingId(null)
+        setPanel(label)
+      }}>{label}</button>)}</nav>
     {panel === 'Histórico' && <section className="tab-content"><h2>Histórico de partidas</h2>
       {state.matches.length === 0 ? <p className="empty">Nenhuma partida registrada.</p> : <ul className="plain-list history">
         {state.matches.map(match => {
           const killer = match.killer_id ? killerById.get(match.killer_id) : undefined
+          const name = playerName(match.player_id)
+          const editing = editingId === match.id
           return <li key={match.id}>
-            <div className="match-identity">
-              {killer && <img className="match-portrait" src={killer.portrait} alt="" loading="lazy" />}
-              <div><strong>{playerName(match.player_id)}</strong>
-                {killer && <span className="match-killer">{killer.name}</span>}
-                <small>{match.source === 'manual' ? 'Partida antiga' : `Rodada ${match.round}`} · {new Intl.DateTimeFormat('pt-BR', {
-                  dateStyle: 'short', timeStyle: 'short',
-                }).format(new Date(match.created_at))}</small></div>
+            <div className="match-summary">
+              <div className="match-identity">
+                {killer && <img className="match-portrait" src={killer.portrait} alt="" loading="lazy" />}
+                <div><strong>{name}</strong>
+                  {killer && <span className="match-killer">{killer.name}</span>}
+                  <small>{match.source === 'manual' ? 'Partida antiga' : `Rodada ${match.round}`} · {new Intl.DateTimeFormat('pt-BR', {
+                    dateStyle: 'short', timeStyle: 'short',
+                  }).format(new Date(match.created_at))}</small></div>
+              </div>
+              <div className="match-result"><span>{match.kills} {match.kills === 1 ? 'eliminação' : 'eliminações'}</span>
+                <strong className={`outcome ${match.result}`}>{outcomeLabels[match.result]}</strong>
+                <button type="button" className="quiet" aria-label={`Editar partida de ${name}`} aria-expanded={editing}
+                  disabled={busy} onClick={() => setEditingId(editing ? null : match.id)}>Editar</button>
+              </div>
             </div>
-            <span className="match-result"><span>{match.kills} {match.kills === 1 ? 'eliminação' : 'eliminações'}</span>
-              <strong className={`outcome ${match.result}`}>{outcomeLabels[match.result]}</strong></span>
+            {editing && <MatchEditor match={match} busy={busy} run={run} onClose={() => setEditingId(null)} />}
           </li>
         })}
       </ul>}

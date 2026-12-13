@@ -97,6 +97,43 @@ test('nova tentativa de registrar partida antiga preserva o mesmo killer', async
   assert.deepEqual((await state(id, friend)).matches.map(({ id, killer_id }) => [id, killer_id]), [[match, 'dredge']])
 })
 
+test('edição do histórico valida dados, preserva a fila e evita sobrescrever outra edição', async () => {
+  const id = await fixture()
+  await act(id, 'record', 2)
+  const before = await state(id)
+  const [match] = before.matches
+  const edit = (kills, killer, user = friend) =>
+    as(user, 'select edit_match($1, $2, $3, $4, $5, $6)', [id, match.id, kills, killer, 2, null])
+  await assert.rejects(edit(1, 'huntress', unconfirmed), /GROUP_ACCESS_DENIED/)
+  await assert.rejects(edit(4.5, 'huntress'), /INVALID_KILLS/)
+  await assert.rejects(edit(1, 'desconhecido'), /valid_killer_id/)
+  assert.deepEqual(await state(id), before)
+  await edit(3, 'huntress')
+  await edit(3, 'huntress')
+  await assert.rejects(edit(1, null), /MATCH_CONFLICT/)
+  const updated = await state(id)
+  assert.deepEqual(updated.matches, [{ ...match, kills: 3, killer_id: 'huntress', result: 'win' }])
+  assert.deepEqual(updated.session, before.session)
+  assert.equal(updated.group.revision, before.group.revision + 1)
+  await act(id, 'undo')
+  await assert.rejects(edit(1, null), /MATCH_NOT_FOUND/)
+})
+
+test('editar partida antiga preserva a deduplicação do registro original', async () => {
+  const id = await fixture()
+  const { players: [player] } = await state(id)
+  const operation = randomUUID()
+  const match = await oldMatch(id, player.id, 0, operation)
+  await as(friend, 'select edit_match($1, $2, 2, $3, 0, null)', [id, match, 'dredge'])
+  assert.equal(await oldMatch(id, player.id, 0, operation), match)
+  await assert.rejects(oldMatch(id, player.id, 2, operation), /OPERATION_ALREADY_USED/)
+  await as(friend, 'select edit_match($1, $2, 4, null, 2, $3)', [id, match, 'dredge'])
+  assert.equal(await oldMatch(id, player.id, 0, operation), match)
+  assert.deepEqual((await state(id)).matches.map(({ id, kills, killer_id, result }) => [id, kills, killer_id, result]), [
+    [match, 4, null, 'win'],
+  ])
+})
+
 test('01 · zero ou um participante impede o primeiro giro no banco', async () => {
   const id = await fixture('same', [], false)
   await assert.rejects(spinFirst(id), /NEED_TWO_PLAYERS/)

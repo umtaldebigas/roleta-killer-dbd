@@ -202,7 +202,10 @@ button.with-icon { justify-content: center; }
 .tabs button { background: transparent; border-color: transparent; padding-inline: .65rem; }
 .tabs button[aria-pressed="true"] { color: var(--accent); background: var(--accent-surface); border-color: var(--accent-border); }
 .tab-content { margin-top: 1.15rem; }
+.history li { display: block; }
+.match-summary { display: flex; align-items: center; justify-content: space-between; gap: .65rem; }
 .match-identity { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+.match-identity strong { overflow-wrap: anywhere; }
 .match-killer { display: block; color: var(--accent); font-size: .9rem; overflow-wrap: anywhere; }
 .match-portrait {
   display: block;
@@ -214,6 +217,7 @@ button.with-icon { justify-content: center; }
   background: var(--accent-surface);
 }
 .match-result { text-align: right; }
+.match-editor { margin-top: .65rem; padding: .65rem; border: 1px solid var(--border); border-radius: .45rem; }
 .outcome { display: block; font-size: .85rem; }
 .outcome.win { color: #c2e3ad; }
 .outcome.draw { color: var(--muted); }

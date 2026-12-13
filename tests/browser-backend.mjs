@@ -9,6 +9,7 @@ const commandArgs = {
   start_session: ['p_group'],
   queue_action: ['p_group', 'p_session', 'p_version', 'p_action', 'p_kills', 'p_killer_id'],
   add_old_match: ['p_group', 'p_player', 'p_kills', 'p_operation', 'p_killer_id'],
+  edit_match: ['p_group', 'p_match', 'p_kills', 'p_killer_id', 'p_previous_kills', 'p_previous_killer_id'],
 }
 
 export async function createBrowserBackend() {

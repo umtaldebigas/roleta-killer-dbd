@@ -64,6 +64,9 @@ export function useGroup(client: SupabaseClient, groupId: string) {
         if (error.message === 'QUEUE_CONFLICT') {
           setNotice('A vez ou o estado da sessão mudou em outro aparelho. Confira a fila atualizada.')
           await refresh()
+        } else if (error.message === 'MATCH_CONFLICT' || error.message === 'MATCH_NOT_FOUND') {
+          setNotice(describeError(error))
+          await refresh()
         } else setNotice(describeError(error))
         return false
       }

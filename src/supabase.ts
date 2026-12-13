@@ -20,6 +20,8 @@ export function describeError(error: unknown): string {
     same_password: 'Escolha uma senha diferente da atual.',
     otp_expired: 'Este link expirou. Solicite um novo.',
     PLAYER_NOT_FOUND: 'O jogador não está disponível neste grupo.',
+    MATCH_NOT_FOUND: 'A partida não está mais no histórico.',
+    MATCH_CONFLICT: 'A partida foi alterada em outro aparelho. Abra a edição novamente para conferir os dados atualizados.',
     '23505': 'Já existe um cadastro com esse nome.',
     '23514': 'Confira o nome ou e-mail informado.',
   }
