@@ -82,46 +82,50 @@ function Turn({ session, playerName, busy, run }: {
   })
   const playing = session.phase === 'playing'
   const killer = playing && session.killer_id ? killerById.get(session.killer_id) : undefined
+  const undo = session.can_undo && <button className="quiet undo" disabled={busy}
+    onClick={() => void act('undo')}>Desfazer último registro</button>
   return <>
-    <section className="panel turn-panel">
-      <div className="turn-identity">
-        <p className="eyebrow">{playing ? 'Jogador da vez' : 'Próximo giro'}</p>
-        <h2 className="killer" aria-live="polite">{session.queue[0] ? playerName(session.queue[0]) : 'Rodada encerrada'}</h2>
-        {playing && <div className="turn-killer-field">
+    <div className="turn-stack">
+      <section className={playing ? 'panel turn-panel' : 'panel turn-panel waiting'}>
+        <div className="turn-identity">
+          <p className="eyebrow">{playing ? 'Jogador da vez' : 'Próximo giro'}</p>
+          <h2 className="killer" aria-live="polite">{session.queue[0] ? playerName(session.queue[0]) : 'Rodada encerrada'}</h2>
+          {playing ? <p className="next">A seguir <strong>{session.queue[1] ? playerName(session.queue[1]) : 'Última vez da rodada'}</strong></p>
+            : <p className="next">A fila será definida no próximo sorteio.</p>}
+        </div>
+        <img className="turn-portrait" src={killer?.portrait ?? (playing ? '/dbd/killer.png' : '/dbd/skill-check.png')}
+          alt={killer?.name ?? ''} />
+        {playing ? <div className="turn-killer-field">
           <KillerSelect value={session.killer_id} disabled={busy}
             onChange={id => void act('set_killer', { p_killer_id: id })} />
+        </div> : <div className="actions spin-actions">
+          <button className="primary" disabled={busy} onClick={() => void act('spin')}>Sortear próxima rodada</button>
+          {undo}
         </div>}
-        {playing && <p className="next">A seguir <strong>{session.queue[1] ? playerName(session.queue[1]) : 'Última vez da rodada'}</strong></p>}
-      </div>
-      {killer ? <img className="turn-portrait" src={killer.portrait} alt={killer.name} /> :
-        <div className="ritual-seal" aria-hidden="true">
-          <img src={playing ? '/dbd/killer.png' : '/dbd/skill-check.png'} alt="" />
-        </div>}
-    </section>
-    <section className="panel turn-controls" aria-label="Ações da rodada">
-      {playing ? <>
+      </section>
+      {playing && <section className="panel turn-controls" aria-label="Ações da rodada">
         <fieldset className="result-form" disabled={busy}>
-          <legend><span className="with-icon"><img className="dbd-icon" src="/dbd/hooks.png" alt="" />Registrar resultado</span></legend>
-          <div className="kills-grid">{killsOptions.map(kills => <button key={kills} type="button"
-            aria-label={`Registrar ${kills} ${kills === 1 ? 'eliminação' : 'eliminações'}`} onClick={() => void act('record', { p_kills: kills })}>
-            <strong>{kills}</strong><small>{outcomeLabels[kills < 2 ? 'loss' : kills === 2 ? 'draw' : 'win']}</small>
-          </button>)}</div>
+          <legend><span>Registrar resultado</span><small>Eliminações</small></legend>
+          <div className="kills-grid">{killsOptions.map(kills => {
+            const outcome = kills < 2 ? 'loss' : kills === 2 ? 'draw' : 'win'
+            return <button key={kills} className={outcome} type="button"
+              aria-label={`Registrar ${kills} ${kills === 1 ? 'eliminação' : 'eliminações'}`} onClick={() => void act('record', { p_kills: kills })}>
+              <strong>{kills}</strong><small>{outcomeLabels[outcome]}</small>
+            </button>
+          })}</div>
         </fieldset>
         <div className="actions turn-actions">
           <button disabled={busy} onClick={() => void act('advance')}>Avançar sem registrar</button>
           <button disabled={busy} onClick={() => void act('skip')}>Pular a vez</button>
+          {undo}
         </div>
-      </> : <button className="primary with-icon" disabled={busy} onClick={() => void act('spin')}>
-        <img className="dbd-icon" src="/dbd/skill-check.png" alt="" />Sortear próxima rodada
-      </button>}
-      {session.can_undo && <button className="quiet undo" disabled={busy}
-        onClick={() => void act('undo')}>Desfazer último registro</button>}
-    </section>
+      </section>}
+    </div>
     <section className="panel queue-panel">
       <div className="section-heading"><h2>Fila pendente</h2><span className="count">{session.queue.length}</span></div>
       {session.queue.length ? <ol className="queue" aria-label="Fila pendente">
         {session.queue.map((id, index) => <li key={id} className={index === 0 ? 'current' : ''}>
-          <span className="queue-number">{index + 1}</span><strong>{playerName(id)}</strong>
+          <span className="queue-number">{String(index + 1).padStart(2, '0')}</span><strong>{playerName(id)}</strong>
           {index <= 1 && <small>{index === 0 ? 'Agora' : 'A seguir'}</small>}
         </li>)}
       </ol> : <p className="empty">Aguardando sorteio.</p>}
@@ -265,7 +269,7 @@ export function GroupView({ client, groupId, userId }: { client: SupabaseClient;
   const playerName = (id: string) => byId.get(id) ?? 'Jogador'
   return <main className="page">
     <div className="page-heading">
-      <div><p className="eyebrow">{state.group.name}</p>
+      <div>{state.group.name !== 'Roleta de Killer' && <p className="eyebrow">{state.group.name}</p>}
         <h1>{state.session ? `Rodada ${state.session.round}` : 'Preparar sessão'}</h1>
         {state.session && <p className="subtitle">{modeLabels[state.session.mode]}</p>}
       </div>
