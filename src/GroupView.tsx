@@ -9,9 +9,10 @@ function Preparation({ state, busy, run }: { state: GroupState; busy: boolean; r
   const [name, setName] = useState('')
   const [editing, setEditing] = useState<Player | null>(null)
   const lineup = state.players.filter(player => player.in_lineup)
-  return <div className="board">
-    <section className="panel">
-      <div className="section-heading"><h2>Participantes</h2><span className="count">{lineup.length}</span></div>
+  return <>
+    <section className="panel lineup-panel">
+      <div className="section-heading"><h2 className="with-icon"><img className="dbd-icon" src="/dbd/cooperation.png" alt="" />
+        Participantes</h2><span className="count">{lineup.length}</span></div>
       <form className="row-form" onSubmit={async event => {
         event.preventDefault()
         if (await run('edit_lineup', { p_action: 'add', p_name: name })) setName('')
@@ -40,8 +41,8 @@ function Preparation({ state, busy, run }: { state: GroupState; busy: boolean; r
       </ul>
       {lineup.length === 0 && <p className="empty">A lista está vazia.</p>}
     </section>
-    <section className="panel">
-      <h2>Modo de sorteio</h2>
+    <section className="panel mode-panel">
+      <div className="section-heading"><h2>Modo de sorteio</h2></div>
       <fieldset className="mode-options" disabled={busy}>
         <legend className="sr-only">Modo de sorteio</legend>
         {(Object.entries(modeLabels) as [Mode, string][]).map(([mode, label]) =>
@@ -51,12 +52,13 @@ function Preparation({ state, busy, run }: { state: GroupState; busy: boolean; r
             <span><strong>{label}</strong><small>{mode === 'same' ? 'Repete a fila do primeiro giro.' : 'Faz um novo giro ao fim de cada rodada.'}</small></span>
           </label>)}
       </fieldset>
-      <button className="primary wide" disabled={busy || lineup.length < 2 || !state.group.mode}
-        onClick={() => void run('start_session', {})}>Fazer primeiro giro</button>
+      <button className="primary wide with-icon" disabled={busy || lineup.length < 2 || !state.group.mode}
+        onClick={() => void run('start_session', {})}><img className="dbd-icon" src="/dbd/skill-check.png" alt="" />
+        Fazer primeiro giro</button>
       {lineup.length < 2 && <p className="hint">Adicione pelo menos dois participantes para girar.</p>}
       {lineup.length >= 2 && !state.group.mode && <p className="hint">Escolha um modo de sorteio para girar.</p>}
     </section>
-  </div>
+  </>
 }
 
 function Turn({ session, playerName, busy, run }: {
@@ -67,14 +69,22 @@ function Turn({ session, playerName, busy, run }: {
     p_action: action, p_session: session.id, p_version: session.version,
     ...(kills === undefined ? {} : { p_kills: kills }),
   })
-  return <div className="board">
+  const playing = session.phase === 'playing'
+  return <>
     <section className="panel turn-panel">
-      <p className="eyebrow">{session.phase === 'playing' ? 'Killer atual' : 'Próximo giro'}</p>
-      <h2 className="killer" aria-live="polite">{session.queue[0] ? playerName(session.queue[0]) : 'Rodada encerrada'}</h2>
-      {session.phase === 'playing' ? <>
-        <p className="next">A seguir <strong>{session.queue[1] ? playerName(session.queue[1]) : 'Última vez da rodada'}</strong></p>
+      <div className="turn-identity">
+        <p className="eyebrow">{playing ? 'Killer atual' : 'Próximo giro'}</p>
+        <h2 className="killer" aria-live="polite">{session.queue[0] ? playerName(session.queue[0]) : 'Rodada encerrada'}</h2>
+        {playing && <p className="next">A seguir <strong>{session.queue[1] ? playerName(session.queue[1]) : 'Última vez da rodada'}</strong></p>}
+      </div>
+      <div className="ritual-seal" aria-hidden="true">
+        <img src={playing ? '/dbd/killer.png' : '/dbd/skill-check.png'} alt="" />
+      </div>
+    </section>
+    <section className="panel turn-controls" aria-label="Ações da rodada">
+      {playing ? <>
         <fieldset className="result-form" disabled={busy}>
-          <legend>Registrar resultado</legend>
+          <legend><span className="with-icon"><img className="dbd-icon" src="/dbd/hooks.png" alt="" />Registrar resultado</span></legend>
           <div className="kills-grid">{killsOptions.map(kills => <button key={kills} type="button"
             aria-label={`Registrar ${kills} ${kills === 1 ? 'eliminação' : 'eliminações'}`} onClick={() => void act('record', kills)}>
             <strong>{kills}</strong><small>{outcomeLabels[kills < 2 ? 'loss' : kills === 2 ? 'draw' : 'win']}</small>
@@ -84,11 +94,13 @@ function Turn({ session, playerName, busy, run }: {
           <button disabled={busy} onClick={() => void act('advance')}>Avançar sem registrar</button>
           <button disabled={busy} onClick={() => void act('skip')}>Pular a vez</button>
         </div>
-      </> : <button className="primary" disabled={busy} onClick={() => void act('spin')}>Sortear próxima rodada</button>}
+      </> : <button className="primary with-icon" disabled={busy} onClick={() => void act('spin')}>
+        <img className="dbd-icon" src="/dbd/skill-check.png" alt="" />Sortear próxima rodada
+      </button>}
       {session.can_undo && <button className="quiet undo" disabled={busy}
         onClick={() => void act('undo')}>Desfazer último registro</button>}
     </section>
-    <section className="panel">
+    <section className="panel queue-panel">
       <div className="section-heading"><h2>Fila pendente</h2><span className="count">{session.queue.length}</span></div>
       {session.queue.length ? <ol className="queue" aria-label="Fila pendente">
         {session.queue.map((id, index) => <li key={id} className={index === 0 ? 'current' : ''}>
@@ -105,7 +117,7 @@ function Turn({ session, playerName, busy, run }: {
         </div>
       </div> : <button className="quiet end-button" disabled={busy} onClick={() => setEnding(true)}>Encerrar sessão</button>}
     </section>
-  </div>
+  </>
 }
 
 type ManualDraft = { player: string; kills: string; operation: string }
@@ -190,8 +202,10 @@ export function GroupView({ client, groupId, userId }: { client: SupabaseClient;
     </div>
     {readError && <p className="banner" role="status">{readError} <button className="quiet" onClick={() => void refresh()}>Tentar novamente</button></p>}
     <div className={notice ? 'banner' : 'sr-only'} role="status">{notice}</div>
-    {state.session ? <Turn key={state.session.id} session={state.session} playerName={playerName} busy={busy} run={run} />
-      : <Preparation state={state} busy={busy} run={run} />}
-    <Consultations state={state} playerName={playerName} busy={busy} run={run} draftKey={`roleta:manual:${userId}:${groupId}`} />
+    <div className={`sheet ${state.session ? 'session-sheet' : 'preparation-sheet'}`}>
+      {state.session ? <Turn key={state.session.id} session={state.session} playerName={playerName} busy={busy} run={run} />
+        : <Preparation state={state} busy={busy} run={run} />}
+      <Consultations state={state} playerName={playerName} busy={busy} run={run} draftKey={`roleta:manual:${userId}:${groupId}`} />
+    </div>
   </main>
 }

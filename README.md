@@ -28,6 +28,8 @@ Você também pode pular a vez, avançar sem registrar, desfazer o último regis
 
 **Tecnologias** · React, TypeScript, Vite e Supabase
 
+Os ícones da interface são de Dead by Daylight, da Behaviour Interactive, e vieram da coleção *Ultimate Dead by Daylight Assets Collection (v10.3.2)*.
+
 ## Executar localmente
 
 Pré-requisitos: Node.js 22.12 ou mais recente, npm e Docker em execução. Use o [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) via `npx`. Na primeira execução, o CLI baixa as imagens da infraestrutura e aplica as migrações.
@@ -86,6 +88,7 @@ npm run test:e2e
 
 ## Documentação do projeto
 
+- Próxima etapa de design em [Handoff visual](docs/handoff-visual.md).
 - Regras da roleta e matriz dos 18 critérios em [DEFINE](docs/define.md).
 - Arquitetura e cenários de teste em [DESIGN](docs/design.md).
 - Ideias para a interface, o registro de partidas e os rankings em [Melhorias para versões futuras](docs/brainstorm.md#melhorias-para-versões-futuras).

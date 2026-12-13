@@ -5,7 +5,7 @@ import type { Group } from './model'
 import { describeError, supabase } from './supabase'
 
 export function Wordmark() {
-  return <div className="wordmark"><span className="brand-mark" aria-hidden="true">✦</span>
+  return <div className="wordmark"><span className="brand-mark"><img src="/dbd/tally.png" alt="" /></span>
     <span>Roleta de Killer<small>Dead by Daylight</small></span></div>
 }
 
