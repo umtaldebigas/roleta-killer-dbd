@@ -3,7 +3,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { GroupState } from './model'
 import { describeError } from './supabase'
 
-export type Run = (command: string, args: Record<string, unknown>, success?: string) => Promise<boolean>
+export type Run = (
+  command: string, args: Record<string, unknown>, success?: string, onSuccess?: (data: unknown) => void
+) => Promise<boolean>
 
 export function useGroup(client: SupabaseClient, groupId: string) {
   const [state, setState] = useState<GroupState | null>(null)
@@ -53,13 +55,13 @@ export function useGroup(client: SupabaseClient, groupId: string) {
     }
   }, [client, groupId, refresh])
 
-  const run: Run = async (command, args, success = '') => {
+  const run: Run = async (command, args, success = '', onSuccess) => {
     if (inFlight.current) return false
     inFlight.current = true
     setBusy(true)
     setNotice('')
     try {
-      const { error } = await client.rpc(command, { p_group: groupId, ...args })
+      const { data, error } = await client.rpc(command, { p_group: groupId, ...args })
       if (error) {
         if (error.message === 'QUEUE_CONFLICT') {
           setNotice('A vez ou o estado da sessão mudou em outro aparelho. Confira a fila atualizada.')
@@ -72,6 +74,7 @@ export function useGroup(client: SupabaseClient, groupId: string) {
       }
       setNotice(success)
       await refresh()
+      onSuccess?.(data)
       return true
     } catch (error) {
       setNotice(describeError(error))

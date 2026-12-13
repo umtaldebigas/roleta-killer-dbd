@@ -5,12 +5,21 @@ import type { GroupState, Match, Mode, Player, QueueAction, RoundSession } from 
 import { killerById, killers } from './killers'
 import { useGroup } from './useGroup'
 import type { Run } from './useGroup'
+import { Draw, HookMeter } from './Draw'
 
-function Preparation({ state, busy, run }: { state: GroupState; busy: boolean; run: Run }) {
+function Preparation({ state, busy, run, drawing, onDraw }: {
+  state: GroupState; busy: boolean; run: Run; drawing: boolean; onDraw: () => void
+}) {
   const [name, setName] = useState('')
   const [editing, setEditing] = useState<Player | null>(null)
   const lineup = state.players.filter(player => player.in_lineup)
   return <>
+    <div>
+      <Draw players={lineup} drawing={drawing} disabled={busy || lineup.length < 2 || !state.group.mode} onDraw={onDraw} />
+      {lineup.length < 2 && <p className="hint">Adicione pelo menos dois participantes para girar.</p>}
+      {lineup.length >= 2 && !state.group.mode && <p className="hint">Escolha um modo de sorteio para girar.</p>}
+    </div>
+    <div className="lobby-stack">
     <section className="panel lineup-panel">
       <div className="section-heading"><h2 className="with-icon"><img className="dbd-icon" src="/dbd/cooperation.png" alt="" />
         Participantes</h2><span className="count">{lineup.length}</span></div>
@@ -22,7 +31,7 @@ function Preparation({ state, busy, run }: { state: GroupState; busy: boolean; r
           placeholder="Adicionar à lista" onChange={event => setName(event.target.value)} /></label>
         <button disabled={busy || !name.trim()}>Adicionar</button>
       </form>
-      <ul className="plain-list">
+      <ul className="lobby-list">
         {lineup.map(player => <li key={player.id}>{editing?.id === player.id ?
           <form className="row-form grow" onSubmit={async event => {
             event.preventDefault()
@@ -33,6 +42,7 @@ function Preparation({ state, busy, run }: { state: GroupState; busy: boolean; r
             <button disabled={busy || !editing.name.trim()}>Salvar</button>
             <button type="button" className="quiet" onClick={() => setEditing(null)}>Cancelar</button>
           </form> : <>
+            <span className="lobby-initial" aria-hidden="true">{Array.from(player.name)[0]}</span>
             <strong>{player.name}</strong><div className="actions">
               <button className="quiet" aria-label={`Editar ${player.name}`} disabled={busy} onClick={() => setEditing(player)}>Editar</button>
               <button className="quiet" aria-label={`Remover ${player.name}`} disabled={busy}
@@ -53,12 +63,8 @@ function Preparation({ state, busy, run }: { state: GroupState; busy: boolean; r
             <span><strong>{label}</strong><small>{mode === 'same' ? 'Repete a fila do primeiro giro.' : 'Faz um novo giro ao fim de cada rodada.'}</small></span>
           </label>)}
       </fieldset>
-      <button className="primary wide with-icon" disabled={busy || lineup.length < 2 || !state.group.mode}
-        onClick={() => void run('start_session', {})}><img className="dbd-icon" src="/dbd/skill-check.png" alt="" />
-        Fazer primeiro giro</button>
-      {lineup.length < 2 && <p className="hint">Adicione pelo menos dois participantes para girar.</p>}
-      {lineup.length >= 2 && !state.group.mode && <p className="hint">Escolha um modo de sorteio para girar.</p>}
     </section>
+    </div>
   </>
 }
 
@@ -73,8 +79,9 @@ function KillerSelect({ value, disabled, onChange, autoFocus }: {
   </label>
 }
 
-function Turn({ session, playerName, busy, run }: {
+function Turn({ session, playerName, players, busy, run, drawing, onDraw }: {
   session: RoundSession; playerName: (id: string) => string; busy: boolean; run: Run
+  players: Player[]; drawing: boolean; onDraw: () => void
 }) {
   const [ending, setEnding] = useState(false)
   const act = (action: QueueAction, args: { p_kills?: number; p_killer_id?: string | null } = {}) => run('queue_action', {
@@ -98,19 +105,17 @@ function Turn({ session, playerName, busy, run }: {
         {playing ? <div className="turn-killer-field">
           <KillerSelect value={session.killer_id} disabled={busy}
             onChange={id => void act('set_killer', { p_killer_id: id })} />
-        </div> : <div className="actions spin-actions">
-          <button className="primary" disabled={busy} onClick={() => void act('spin')}>Sortear próxima rodada</button>
-          {undo}
-        </div>}
+        </div> : undo}
       </section>
+      {!playing && <Draw players={players} drawing={drawing} disabled={busy} nextRound onDraw={onDraw} />}
       {playing && <section className="panel turn-controls" aria-label="Ações da rodada">
         <fieldset className="result-form" disabled={busy}>
           <legend><span>Registrar resultado</span><small>Eliminações</small></legend>
           <div className="kills-grid">{killsOptions.map(kills => {
             const outcome = kills < 2 ? 'loss' : kills === 2 ? 'draw' : 'win'
-            return <button key={kills} className={outcome} type="button"
+            return <button key={kills} className={kills === 4 ? 'win four-k' : outcome} type="button"
               aria-label={`Registrar ${kills} ${kills === 1 ? 'eliminação' : 'eliminações'}`} onClick={() => void act('record', { p_kills: kills })}>
-              <strong>{kills}</strong><small>{outcomeLabels[outcome]}</small>
+              <strong>{kills}</strong><HookMeter kills={kills} /><small>{outcomeLabels[outcome]}</small>
             </button>
           })}</div>
         </fieldset>
@@ -222,13 +227,13 @@ function Consultations({ state, playerName, busy, run, draftKey }: {
         if (label !== panel) setEditingId(null)
         setPanel(label)
       }}>{label}</button>)}</nav>
-    {panel === 'Histórico' && <section className="tab-content"><h2>Histórico de partidas</h2>
+    {panel === 'Histórico' && <section className="tab-content"><h2>Julgamentos anteriores</h2>
       {state.matches.length === 0 ? <p className="empty">Nenhuma partida registrada.</p> : <ul className="plain-list history">
         {state.matches.map(match => {
           const killer = match.killer_id ? killerById.get(match.killer_id) : undefined
           const name = playerName(match.player_id)
           const editing = editingId === match.id
-          return <li key={match.id}>
+          return <li key={match.id} className={match.kills === 4 ? 'four-k' : undefined}>
             <div className="match-summary">
               <div className="match-identity">
                 {killer && <img className="match-portrait" src={killer.portrait} alt="" loading="lazy" />}
@@ -238,7 +243,8 @@ function Consultations({ state, playerName, busy, run, draftKey }: {
                     dateStyle: 'short', timeStyle: 'short',
                   }).format(new Date(match.created_at))}</small></div>
               </div>
-              <div className="match-result"><span>{match.kills} {match.kills === 1 ? 'eliminação' : 'eliminações'}</span>
+              <div className="match-result"><div className="match-eliminations"><HookMeter kills={match.kills} />
+                <span>{match.kills} {match.kills === 1 ? 'eliminação' : 'eliminações'}</span></div>
                 <strong className={`outcome ${match.result}`}>{outcomeLabels[match.result]}</strong>
                 <button type="button" className="quiet" aria-label={`Editar partida de ${name}`} aria-expanded={editing}
                   disabled={busy} onClick={() => setEditingId(editing ? null : match.id)}>Editar</button>
@@ -262,24 +268,57 @@ function Consultations({ state, playerName, busy, run, draftKey }: {
 
 export function GroupView({ client, groupId, userId }: { client: SupabaseClient; groupId: string; userId: string }) {
   const { state, busy, notice, readError, connection, refresh, run } = useGroup(client, groupId)
+  const [draw, setDraw] = useState<{ round: number; version: number; sessionId: string } | null>(null)
+  const [drawing, setDrawing] = useState(false)
   if (!state) return <main className="page" role="status">{readError || 'Carregando o grupo…'}
     {readError && <button onClick={() => void refresh()}>Tentar novamente</button>}
   </main>
   const byId = new Map(state.players.map(player => [player.id, player.name]))
   const playerName = (id: string) => byId.get(id) ?? 'Jogador'
-  return <main className="page">
+  const session = state.session
+  const lineup = state.players.filter(player => session ? session.participants.includes(player.id) : player.in_lineup)
+  // Reveal only the round started by this command. If a peer has already taken
+  // an action, continue straight to the current server state.
+  const reveal = draw && session?.phase === 'playing' && session.round === draw.round
+    && session.version === draw.version && draw.sessionId === session.id
+  const winner = reveal ? lineup.find(player => player.id === session?.queue[0]) : undefined
+  async function drawRound() {
+    setDrawing(true)
+    if (session) {
+      await run('queue_action', { p_action: 'spin', p_session: session.id, p_version: session.version }, '', () => {
+        setDraw({ round: session.round + 1, version: session.version + 1, sessionId: session.id })
+      })
+    } else {
+      await run('start_session', {}, '', id => {
+        if (typeof id === 'string') setDraw({ round: 1, version: 1, sessionId: id })
+      })
+    }
+    setDrawing(false)
+  }
+  return <main className="page roulette-page">
     <div className="page-heading">
       <div>{state.group.name !== 'Roleta de Killer' && <p className="eyebrow">{state.group.name}</p>}
-        <h1>{state.session ? `Rodada ${state.session.round}` : 'Preparar sessão'}</h1>
-        {state.session && <p className="subtitle">{modeLabels[state.session.mode]}</p>}
+        <h1>{session ? `Rodada ${session.round}` : 'Ao redor da fogueira'}</h1>
+        <p className="subtitle">{session ? modeLabels[session.mode] : 'Preparação da sessão'}</p>
       </div>
       <span className={`connection ${connection === 'Ao vivo' ? 'live' : ''}`} role="status">{connection}</span>
     </div>
     {readError && <p className="banner" role="status">{readError} <button className="quiet" onClick={() => void refresh()}>Tentar novamente</button></p>}
     <div className={notice ? 'banner' : 'sr-only'} role="status">{notice}</div>
-    <div className={`sheet ${state.session ? 'session-sheet' : 'preparation-sheet'}`}>
-      {state.session ? <Turn key={state.session.id} session={state.session} playerName={playerName} busy={busy} run={run} />
-        : <Preparation state={state} busy={busy} run={run} />}
+    <div className={`sheet ${session ? 'session-sheet' : 'preparation-sheet'}`}>
+      {winner ? <>
+        <Draw key={`draw-${session?.id}-${draw?.round}`} players={lineup} winner={winner}
+          onContinue={() => setDraw(null)} />
+        <section className="panel">
+          <h2>Participantes</h2>
+          <ul className="lobby-list">{lineup.map(player => <li key={player.id} className={player.id === winner.id ? 'selected' : undefined}>
+            <span className="lobby-initial" aria-hidden="true">{Array.from(player.name)[0]}</span>
+            <strong>{player.name}</strong>
+          </li>)}</ul>
+        </section>
+      </> : session ? <Turn key={session.id} session={session} playerName={playerName} players={lineup}
+        busy={busy} run={run} drawing={drawing} onDraw={() => void drawRound()} />
+        : <Preparation state={state} busy={busy} run={run} drawing={drawing} onDraw={() => void drawRound()} />}
       <Consultations state={state} playerName={playerName} busy={busy} run={run} draftKey={`roleta:manual:${userId}:${groupId}`} />
     </div>
   </main>
