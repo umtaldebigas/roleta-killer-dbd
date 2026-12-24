@@ -31,6 +31,7 @@ export interface RoundSession {
 }
 
 export interface Match {
+  session_id: string | null
   id: string
   player_id: string
   killer_id: string | null

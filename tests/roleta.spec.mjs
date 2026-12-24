@@ -60,6 +60,11 @@ test('celular · acesso, dois clientes, fila concorrente, retomada, desfazer e p
     const firstContext = await phone(0)
     const first = await firstContext.newPage()
     const second = await (await phone(1)).newPage()
+    if (!backend.accounts) {
+      await first.goto('/')
+      await expect(button(first, 'Entrar com Discord')).toBeVisible()
+      await first.screenshot({ path: info.outputPath('login-celular.png'), scale: 'css' })
+    }
     await login(first, backend, 0)
     await expect(first.getByRole('heading', { name: 'Ao redor da fogueira' })).toBeVisible()
     await expect(button(first, 'Sortear')).toBeDisabled()
@@ -110,6 +115,17 @@ test('celular · acesso, dois clientes, fila concorrente, retomada, desfazer e p
     await expect(second.getByText('Ao vivo', { exact: true })).toBeVisible()
     expect(await first.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
     await first.screenshot({ path: info.outputPath('sessao-celular.png'), fullPage: true })
+    await first.setViewportSize({ width: 1440, height: 900 })
+    await first.screenshot({ path: info.outputPath('sessao-desktop.png'), scale: 'css' })
+    for (const width of [320, 390, 768, 920]) {
+      await first.setViewportSize({ width, height: 820 })
+      expect(await first.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    }
+    await first.setViewportSize({ width: 360, height: 800 })
+    await button(first, 'Histórico').click()
+    await expect(first.getByRole('heading', { name: 'Julgamentos anteriores' })).toBeInViewport()
+    await button(first, 'Sessão').click()
+    await expect(first.locator('.turn-identity')).toBeInViewport()
 
     const delayedSkip = holdNext(second, 'queue_action', body => body.p_action === 'skip')
     await delayedSkip.setup
@@ -161,6 +177,12 @@ test('celular · acesso, dois clientes, fila concorrente, retomada, desfazer e p
     await expect(button(resumed, 'Sortear próxima rodada')).toBeVisible()
     await resumed.reload()
     await expect(button(resumed, 'Sortear próxima rodada')).toBeVisible()
+    await expect(resumed.locator('.results > div')).toHaveCount(2)
+    await expect(resumed.locator('.results')).toContainText(original[3])
+    await resumed.screenshot({ path: info.outputPath('rodada-celular.png'), scale: 'css' })
+    await resumed.setViewportSize({ width: 1440, height: 900 })
+    await resumed.screenshot({ path: info.outputPath('rodada-desktop.png'), scale: 'css' })
+    await resumed.setViewportSize({ width: 360, height: 800 })
     await expect(button(resumed, 'Desfazer último registro')).toBeVisible()
 
     await button(resumed, 'Adicionar partida').click()

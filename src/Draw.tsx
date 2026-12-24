@@ -17,8 +17,8 @@ export function Draw({ players, winner, drawing, disabled, nextRound, onDraw, on
     : players.slice(0, 4)
 
   return <section className="panel draw-panel" aria-label="Sorteio da rodada">
-    <h2 className="with-icon"><img className="dbd-icon" src="/dbd/skill-check.png" alt="" />
-      {revealed ? 'Jogador sorteado' : 'Sorteio da rodada'}
+    <h2>
+      {revealed ? 'Jogador sorteado' : nextRound ? 'Próxima rodada' : 'Sorteio da rodada'}
     </h2>
     <div className="draw-board">
       {aroundDial.map((player, index) => <span key={player.id}
@@ -26,18 +26,17 @@ export function Draw({ players, winner, drawing, disabled, nextRound, onDraw, on
         {player.name}
       </span>)}
       <div className="draw-dial">
-        <span className="draw-window" aria-hidden="true" />
         <span className={winner ? 'draw-pointer landed' : 'draw-pointer'} aria-hidden="true"
           onAnimationEnd={() => setAnimationFinished(true)} />
-        <button type="button" className="draw-button"
+        <button type="button" className="draw-button primary"
           aria-label={nextRound && !winner && !drawing ? 'Sortear próxima rodada' : undefined}
           disabled={winner ? !revealed : drawing || disabled}
           onClick={winner ? onContinue : onDraw}>
           {revealed ? 'Ver a rodada' : drawing || winner ? 'Sorteando…' : 'Sortear'}
         </button>
       </div>
-      {winner && <p className="draw-status" role="status">{revealed ? winner.name : ''}</p>}
     </div>
+    {winner && <p className="draw-status" role="status">{revealed ? winner.name : ''}</p>}
     {players.length > 4 && <p className="hint">O sorteio inclui todos os {players.length} participantes.</p>}
   </section>
 }

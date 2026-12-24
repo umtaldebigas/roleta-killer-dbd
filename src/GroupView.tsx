@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { killsOptions, modeLabels, outcomeLabels, scoreboard } from './model'
 import type { GroupState, Match, Mode, Player, QueueAction, RoundSession } from './model'
 import { killerById, killers } from './killers'
 import { useGroup } from './useGroup'
 import type { Run } from './useGroup'
+import { Wordmark } from './Wordmark'
 import { Draw, HookMeter } from './Draw'
 
 function Preparation({ state, busy, run, drawing, onDraw }: {
@@ -79,8 +80,8 @@ function KillerSelect({ value, disabled, onChange, autoFocus }: {
   </label>
 }
 
-function Turn({ session, playerName, players, busy, run, drawing, onDraw }: {
-  session: RoundSession; playerName: (id: string) => string; busy: boolean; run: Run
+function Turn({ session, matches, playerName, players, busy, run, drawing, onDraw }: {
+  session: RoundSession; matches: Match[]; playerName: (id: string) => string; busy: boolean; run: Run
   players: Player[]; drawing: boolean; onDraw: () => void
 }) {
   const [ending, setEnding] = useState(false)
@@ -89,26 +90,60 @@ function Turn({ session, playerName, players, busy, run, drawing, onDraw }: {
   })
   const playing = session.phase === 'playing'
   const killer = playing && session.killer_id ? killerById.get(session.killer_id) : undefined
+  const portrait = killer && killer.id !== 'huntress'
+  const name = session.queue[0] ? playerName(session.queue[0]) : 'Rodada encerrada'
+  const size = !playing || name.length < 6 ? '' : name.length > 7 ? 'long' : 'medium'
+  const previous = matches.find(match => match.session_id === session.id)
+  const lastKiller = previous?.killer_id && killerById.get(previous.killer_id)
   const undo = session.can_undo && <button className="quiet undo" disabled={busy}
-    onClick={() => void act('undo')}>Desfazer último registro</button>
+    aria-label="Desfazer último registro" onClick={() => void act('undo')}>Desfazer<span> último registro</span></button>
+  const end = ending ? <div className="end-box">
+    <p>Encerrar a sessão atual?</p>
+    <div className="actions">
+      <button className="danger" disabled={busy} onClick={async () => { await act('end'); setEnding(false) }}>Confirmar encerramento</button>
+      <button className="quiet" onClick={() => setEnding(false)}>Cancelar</button>
+    </div>
+  </div> : <button className="danger end-button" disabled={busy} onClick={() => setEnding(true)}>Encerrar sessão</button>
+  const cover = <section className={`turn-panel ${playing ? '' : 'waiting'} ${portrait ? 'alternate' : ''}`}>
+    <img className="turn-portrait" src={portrait ? killer.portrait : '/dbd/cover.webp'} alt={killer?.name ?? ''} />
+    <div className="round-info">
+      <h1 aria-label={`Rodada ${session.round}`}>Rodada {String(session.round).padStart(2, '0')}</h1>
+      <p>{modeLabels[session.mode]}</p>
+    </div>
+    <div className="turn-identity">
+      {playing && <p className="eyebrow">Jogador da vez</p>}
+      <h2 className={`killer ${size}`} aria-live="polite">{name}</h2>
+      {playing ? <p className="next">A seguir <strong>{session.queue[1] ? playerName(session.queue[1]) : 'Última vez da rodada'}</strong></p>
+        : <p className="next">A fila será definida no próximo sorteio.</p>}
+    </div>
+    {playing && <div className="turn-killer-field">
+      <KillerSelect value={session.killer_id} disabled={busy}
+        onChange={id => void act('set_killer', { p_killer_id: id })} />
+    </div>}
+  </section>
+
+  if (!playing) {
+    const results = matches.filter(m => m.session_id === session.id && m.round === session.round).reverse()
+    return <>
+      {cover}
+      <Draw players={players} drawing={drawing} disabled={busy} nextRound onDraw={onDraw} />
+      <section className="recap">
+        <div className="section-heading">
+          <h2>Resultados da rodada</h2>
+          <span>{results.length} {results.length === 1 ? 'partida' : 'partidas'}</span>
+        </div>
+        {results.length ? <div className="results">{results.map(m => <div key={m.id}>
+          <strong>{playerName(m.player_id)}</strong>
+          <span className={m.result}>{m.kills}<span className="short">K</span><span className="detail"> {m.kills === 1 ? 'eliminação' : 'eliminações'} · {outcomeLabels[m.result]}</span></span>
+        </div>)}</div> : <p className="empty">Nenhum resultado registrado nesta rodada.</p>}
+        <div className="actions">{undo}{end}</div>
+      </section>
+    </>
+  }
   return <>
     <div className="turn-stack">
-      <section className={playing ? 'panel turn-panel' : 'panel turn-panel waiting'}>
-        <div className="turn-identity">
-          <p className="eyebrow">{playing ? 'Jogador da vez' : 'Próximo giro'}</p>
-          <h2 className="killer" aria-live="polite">{session.queue[0] ? playerName(session.queue[0]) : 'Rodada encerrada'}</h2>
-          {playing ? <p className="next">A seguir <strong>{session.queue[1] ? playerName(session.queue[1]) : 'Última vez da rodada'}</strong></p>
-            : <p className="next">A fila será definida no próximo sorteio.</p>}
-        </div>
-        <img className="turn-portrait" src={killer?.portrait ?? (playing ? '/dbd/killer.png' : '/dbd/skill-check.png')}
-          alt={killer?.name ?? ''} />
-        {playing ? <div className="turn-killer-field">
-          <KillerSelect value={session.killer_id} disabled={busy}
-            onChange={id => void act('set_killer', { p_killer_id: id })} />
-        </div> : undo}
-      </section>
-      {!playing && <Draw players={players} drawing={drawing} disabled={busy} nextRound onDraw={onDraw} />}
-      {playing && <section className="panel turn-controls" aria-label="Ações da rodada">
+      {cover}
+      <section className="turn-controls" aria-label="Ações da rodada">
         <fieldset className="result-form" disabled={busy}>
           <legend><span>Registrar resultado</span><small>Eliminações</small></legend>
           <div className="kills-grid">{killsOptions.map(kills => {
@@ -124,24 +159,23 @@ function Turn({ session, playerName, players, busy, run, drawing, onDraw }: {
           <button disabled={busy} onClick={() => void act('skip')}>Pular a vez</button>
           {undo}
         </div>
-      </section>}
+      </section>
     </div>
-    <section className="panel queue-panel">
-      <div className="section-heading"><h2>Fila pendente</h2><span className="count">{session.queue.length}</span></div>
-      {session.queue.length ? <ol className="queue" aria-label="Fila pendente">
+    <section className="queue-panel">
+      <div className="section-heading"><h2>Fila pendente</h2><span className="count">{String(session.queue.length).padStart(2, '0')}</span></div>
+      <ol className="queue" aria-label="Fila pendente">
         {session.queue.map((id, index) => <li key={id} className={index === 0 ? 'current' : ''}>
           <span className="queue-number">{String(index + 1).padStart(2, '0')}</span><strong>{playerName(id)}</strong>
           {index <= 1 && <small>{index === 0 ? 'Agora' : 'A seguir'}</small>}
         </li>)}
-      </ol> : <p className="empty">Aguardando sorteio.</p>}
-      {session.last_played && <p className="hint">Último a jogar <strong>{playerName(session.last_played)}</strong></p>}
-      {ending ? <div className="end-box">
-        <p>Encerrar a sessão atual?</p>
-        <div className="actions">
-          <button className="danger" disabled={busy} onClick={async () => { await act('end'); setEnding(false) }}>Confirmar encerramento</button>
-          <button className="quiet" onClick={() => setEnding(false)}>Cancelar</button>
-        </div>
-      </div> : <button className="quiet end-button" disabled={busy} onClick={() => setEnding(true)}>Encerrar sessão</button>}
+      </ol>
+      {session.last_played && <p className="hint">Último<span> a jogar</span> <strong>{playerName(session.last_played)}</strong></p>}
+      {previous && <div className="last-match">
+        <p>Última partida</p>
+        <div className="section-heading"><strong>{lastKiller ? lastKiller.name : playerName(previous.player_id)}</strong>
+          <span>{previous.kills} {previous.kills === 1 ? 'eliminação' : 'eliminações'}</span></div>
+      </div>}
+      {end}
     </section>
   </>
 }
@@ -216,17 +250,12 @@ function MatchEditor({ match, busy, run, onClose }: { match: Match; busy: boolea
   </form>
 }
 
-function Consultations({ state, playerName, busy, run, draftKey }: {
+function Consultations({ state, playerName, busy, run, draftKey, panel }: {
+  panel: string
   state: GroupState; playerName: (id: string) => string; busy: boolean; run: Run; draftKey: string
 }) {
-  const [panel, setPanel] = useState('Histórico')
   const [editingId, setEditingId] = useState<string | null>(null)
-  return <section className="panel consultations" aria-label="Consultas">
-    <nav className="tabs" aria-label="Consultas">{['Histórico', 'Placar', 'Adicionar partida'].map(label =>
-      <button key={label} aria-pressed={panel === label} onClick={() => {
-        if (label !== panel) setEditingId(null)
-        setPanel(label)
-      }}>{label}</button>)}</nav>
+  return <section className="panel consultations" id="consultas" aria-label="Consultas">
     {panel === 'Histórico' && <section className="tab-content"><h2>Julgamentos anteriores</h2>
       {state.matches.length === 0 ? <p className="empty">Nenhuma partida registrada.</p> : <ul className="plain-list history">
         {state.matches.map(match => {
@@ -266,12 +295,25 @@ function Consultations({ state, playerName, busy, run, draftKey }: {
   </section>
 }
 
-export function GroupView({ client, groupId, userId }: { client: SupabaseClient; groupId: string; userId: string }) {
+export function GroupView({ client, groupId, userId, onSignOut }: { onSignOut: () => void; client: SupabaseClient; groupId: string; userId: string }) {
   const { state, busy, notice, readError, connection, refresh, run } = useGroup(client, groupId)
   const [draw, setDraw] = useState<{ round: number; version: number; sessionId: string } | null>(null)
   const [drawing, setDrawing] = useState(false)
+  const [panel, setPanel] = useState('Histórico')
+  const [inConsultations, setInConsultations] = useState(false)
+  useEffect(() => {
+    const onScroll = () => {
+      const top = document.getElementById('consultas')?.getBoundingClientRect().top
+      setInConsultations(top !== undefined && window.scrollY > 0 && top < window.innerHeight * .67)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
   if (!state) return <main className="page" role="status">{readError || 'Carregando o grupo…'}
-    {readError && <button onClick={() => void refresh()}>Tentar novamente</button>}
+    {readError && <div className="actions">
+      <button onClick={() => void refresh()}>Tentar novamente</button>
+      <button className="quiet" onClick={onSignOut}>Sair</button>
+    </div>}
   </main>
   const byId = new Map(state.players.map(player => [player.id, player.name]))
   const playerName = (id: string) => byId.get(id) ?? 'Jogador'
@@ -295,17 +337,40 @@ export function GroupView({ client, groupId, userId }: { client: SupabaseClient;
     }
     setDrawing(false)
   }
-  return <main className="page roulette-page">
-    <div className="page-heading">
-      <div>{state.group.name !== 'Roleta de Killer' && <p className="eyebrow">{state.group.name}</p>}
-        <h1>{session ? `Rodada ${session.round}` : 'Ao redor da fogueira'}</h1>
-        <p className="subtitle">{session ? modeLabels[session.mode] : 'Preparação da sessão'}</p>
+  function navigate(target: string) {
+    if (target === 'Sessão') {
+      window.scrollTo(0, 0)
+      setInConsultations(false)
+      return
+    }
+    setPanel(target)
+    setInConsultations(true)
+    requestAnimationFrame(() => document.getElementById('consultas')?.scrollIntoView())
+  }
+  return <>
+    <header className="site-header"><div className="header-content">
+      <Wordmark />
+      <nav className="tabs" aria-label="Consultas">
+        {['Sessão', 'Histórico', 'Placar', 'Adicionar partida'].map(label =>
+          <button key={label} aria-label={label} aria-pressed={(inConsultations ? panel : 'Sessão') === label}
+            onClick={() => navigate(label)}>
+            {label === 'Adicionar partida' ? <>+ <span>Adicionar </span>partida</> : label}
+          </button>)}
+      </nav>
+      <div className="account">
+        <span className={`connection ${connection === 'Ao vivo' ? 'live' : ''}`} role="status">{connection}</span>
+        <button className="quiet" type="button" onClick={onSignOut}>Sair</button>
       </div>
-      <span className={`connection ${connection === 'Ao vivo' ? 'live' : ''}`} role="status">{connection}</span>
-    </div>
+    </div></header>
+    <main className="page roulette-page">
+    {state.group.name !== 'Roleta de Killer' && <p className="eyebrow group-name">{state.group.name}</p>}
+    {(!session || winner) && <div className="page-heading">
+      <h1>{session ? `Rodada ${session.round}` : 'Ao redor da fogueira'}</h1>
+      <p className="subtitle">{session ? modeLabels[session.mode] : 'Preparação da sessão'}</p>
+    </div>}
     {readError && <p className="banner" role="status">{readError} <button className="quiet" onClick={() => void refresh()}>Tentar novamente</button></p>}
     <div className={notice ? 'banner' : 'sr-only'} role="status">{notice}</div>
-    <div className={`sheet ${session ? 'session-sheet' : 'preparation-sheet'}`}>
+    <div className={`sheet ${winner ? 'reveal-sheet' : session ? 'session-sheet ' + session.phase : 'preparation-sheet'}`}>
       {winner ? <>
         <Draw key={`draw-${session?.id}-${draw?.round}`} players={lineup} winner={winner}
           onContinue={() => setDraw(null)} />
@@ -316,10 +381,11 @@ export function GroupView({ client, groupId, userId }: { client: SupabaseClient;
             <strong>{player.name}</strong>
           </li>)}</ul>
         </section>
-      </> : session ? <Turn key={session.id} session={session} playerName={playerName} players={lineup}
+      </> : session ? <Turn key={session.id} session={session} matches={state.matches} playerName={playerName} players={lineup}
         busy={busy} run={run} drawing={drawing} onDraw={() => void drawRound()} />
         : <Preparation state={state} busy={busy} run={run} drawing={drawing} onDraw={() => void drawRound()} />}
-      <Consultations state={state} playerName={playerName} busy={busy} run={run} draftKey={`roleta:manual:${userId}:${groupId}`} />
     </div>
-  </main>
+    <Consultations panel={panel} key={panel} state={state} playerName={playerName} busy={busy} run={run} draftKey={`roleta:manual:${userId}:${groupId}`} />
+    </main>
+  </>
 }

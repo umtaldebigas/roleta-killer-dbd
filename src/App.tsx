@@ -4,10 +4,7 @@ import { GroupView } from './GroupView'
 import type { Group } from './model'
 import { describeError, supabase } from './supabase'
 
-export function Wordmark() {
-  return <div className="wordmark"><span className="brand-mark"><img src="/dbd/tally.png" alt="" /></span>
-    <span>Roleta de Killer<small>Dead by Daylight</small></span></div>
-}
+import { Wordmark } from './Wordmark'
 
 function Gate({ client }: { client: SupabaseClient }) {
   const [mode, setMode] = useState<'login' | 'signup' | 'recovery'>('login')
@@ -123,12 +120,12 @@ function SharedRoulette({ client, auth }: { client: SupabaseClient; auth: Sessio
   }
 
   return <>
-    <header className="site-header"><div className="header-content">
+    {!group && <header className="site-header"><div className="header-content">
       <Wordmark />
       <button className="quiet" type="button" onClick={() => void signOut()}>Sair</button>
-    </div></header>
+    </div></header>}
     {message && group && <p className="banner page" role="status">{message}</p>}
-    {group ? <GroupView key={group.id} client={client} groupId={group.id} userId={auth.user.id} />
+    {group ? <GroupView key={group.id} client={client} groupId={group.id} userId={auth.user.id} onSignOut={signOut} />
       : <main className="page"><section className="panel">
         <h1>{checking ? 'Carregando a Roleta…' : 'Roleta indisponível'}</h1>
         {!checking && <p role="status">{message || 'Confirme o e-mail da sua conta para acessar a Roleta.'}</p>}
