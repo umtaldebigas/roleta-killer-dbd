@@ -109,6 +109,7 @@ test('celular · acesso, dois clientes, fila concorrente, retomada, desfazer e p
     await first.getByLabel('Assassino jogado').selectOption({ label: 'A Caçadora' })
     const portrait = second.getByRole('img', { name: 'A Caçadora' })
     await expect(portrait).toBeVisible()
+    await expect(portrait).toHaveAttribute('src', '/dbd/artes/huntress.webp')
     await expect.poll(() => portrait.evaluate(img => img.naturalWidth)).toBeGreaterThan(0)
     await second.reload()
     await expect(second.getByLabel('Assassino jogado')).toHaveValue('huntress')
@@ -211,6 +212,40 @@ test('celular · acesso, dois clientes, fila concorrente, retomada, desfazer e p
     await expect(button(second, 'Editar Ari')).toHaveCount(0)
   } finally {
     await Promise.allSettled(contexts.map(context => context.close()))
+    await backend.close()
+  }
+})
+
+test('arte da vez independente do histórico e retrato de reserva', async ({ page, context }) => {
+  test.skip(process.env.E2E_LIVE === '1', 'Usa o banco de testes descartável')
+  const backend = await createBrowserBackend()
+  try {
+    await backend.attach(context, backend.emails[0])
+    await login(page, backend, 0)
+    await addPlayer(page, 'Bigas')
+    await addPlayer(page, 'Joy')
+    await page.getByRole('radio', { name: /Mesma ordem/ }).click()
+    await button(page, 'Sortear').click()
+    await button(page, 'Ver a rodada').click()
+    const select = page.getByLabel('Assassino jogado')
+    const art = page.locator('.turn-portrait')
+    await select.selectOption('demogorgon')
+    await expect(art).toHaveAttribute('src', '/dbd/artes/demogorgon.webp')
+    await expect(art).toHaveCSS('object-fit', 'contain')
+    await button(page, 'Registrar 2 eliminações').click()
+    await expect(page.locator('.history img')).toHaveAttribute('src', '/dbd/killers/demogorgon.webp')
+
+    await page.route('**/dbd/artes/trapper.webp', route => route.fulfill({ status: 404 }))
+    await select.selectOption('trapper')
+    await expect(art).toHaveAttribute('src', '/dbd/killers/trapper.webp')
+    await expect.poll(() => art.evaluate(img => img.naturalWidth)).toBeGreaterThan(0)
+    await page.route('**/dbd/artes/nurse.webp', route => route.fulfill({ path: 'public/dbd/cover.webp' }))
+    await select.selectOption('nurse')
+    await expect(art).toHaveAttribute('src', '/dbd/artes/nurse.webp')
+    await expect.poll(() => art.evaluate(img => img.naturalWidth)).toBeGreaterThan(0)
+    await expect(art).toHaveCSS('object-fit', 'cover')
+    await expect(page.locator('.history img')).toHaveAttribute('src', '/dbd/killers/demogorgon.webp')
+  } finally {
     await backend.close()
   }
 })

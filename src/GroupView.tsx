@@ -80,6 +80,17 @@ function KillerSelect({ value, disabled, onChange, autoFocus }: {
   </label>
 }
 
+function TurnArtwork({ killer }: { killer?: typeof killers[number] }) {
+  const [failed, setFailed] = useState(false)
+  const [compact, setCompact] = useState(false)
+  const fallback = killer && killer.id !== 'huntress' ? killer.portrait : '/dbd/cover.webp'
+  const src = killer && !failed ? `/dbd/artes/${killer.id}.webp` : fallback
+  return <img className={compact ? 'turn-portrait compact' : 'turn-portrait'} src={src}
+    alt={killer?.name ?? ''}
+    onLoad={({ currentTarget }) => setCompact(currentTarget.naturalWidth <= currentTarget.naturalHeight)}
+    onError={() => setFailed(true)} />
+}
+
 function Turn({ session, matches, playerName, players, busy, run, drawing, onDraw }: {
   session: RoundSession; matches: Match[]; playerName: (id: string) => string; busy: boolean; run: Run
   players: Player[]; drawing: boolean; onDraw: () => void
@@ -90,7 +101,6 @@ function Turn({ session, matches, playerName, players, busy, run, drawing, onDra
   })
   const playing = session.phase === 'playing'
   const killer = playing && session.killer_id ? killerById.get(session.killer_id) : undefined
-  const portrait = killer && killer.id !== 'huntress'
   const name = session.queue[0] ? playerName(session.queue[0]) : 'Rodada encerrada'
   const size = !playing || name.length < 6 ? '' : name.length > 7 ? 'long' : 'medium'
   const previous = matches.find(match => match.session_id === session.id)
@@ -104,8 +114,8 @@ function Turn({ session, matches, playerName, players, busy, run, drawing, onDra
       <button className="quiet" onClick={() => setEnding(false)}>Cancelar</button>
     </div>
   </div> : <button className="danger end-button" disabled={busy} onClick={() => setEnding(true)}>Encerrar sessão</button>
-  const cover = <section className={`turn-panel ${playing ? '' : 'waiting'} ${portrait ? 'alternate' : ''}`}>
-    <img className="turn-portrait" src={portrait ? killer.portrait : '/dbd/cover.webp'} alt={killer?.name ?? ''} />
+  const cover = <section className={playing ? 'turn-panel' : 'turn-panel waiting'}>
+    <TurnArtwork key={killer?.id ?? 'default'} killer={killer} />
     <div className="round-info">
       <h1 aria-label={`Rodada ${session.round}`}>Rodada {String(session.round).padStart(2, '0')}</h1>
       <p>{modeLabels[session.mode]}</p>
